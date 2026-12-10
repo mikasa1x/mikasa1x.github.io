@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2">
+<meta name="theme-color" content="#222">
+<meta name="generator" content="Hexo 6.3.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+<link rel="stylesheet" href="/lib/font-awesome/css/all.min.css">
+
+<script id="hexo-configurations">
+    var NexT = window.NexT || {};
+    var CONFIG = {"hostname":"example.com","root":"/","scheme":"Gemini","version":"7.8.0","exturl":false,"sidebar":{"position":"left","display":"post","padding":18,"offset":12,"onmobile":false},"copycode":{"enable":false,"show_result":false,"style":null},"back2top":{"enable":true,"sidebar":false,"scrollpercent":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"fancybox":false,"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":"gitalk","storage":true,"lazyload":false,"nav":null,"activeClass":"gitalk"},"algolia":{"hits":{"per_page":10},"labels":{"input_placeholder":"Search for Posts","hits_empty":"We didn't find any results for the search: ${query}","hits_stats":"${hits} results found in ${time} ms"}},"localsearch":{"enable":false,"trigger":"auto","top_n_per_article":1,"unescape":false,"preload":false},"motion":{"enable":true,"async":false,"transition":{"post_block":"fadeIn","post_header":"slideDownIn","post_body":"slideDownIn","coll_header":"slideLeftIn","sidebar":"slideUpIn"}},"path":"search.json"};
+  </script>
+
+  <meta name="description" content="分析研究总结。 对于NativeC++的生命周期函数来说，每一个继承层级都布置了周密的逻辑，例如Actor的BeginPlay中：">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Lua生命周期">
+<meta property="og:url" content="http://example.com/2026/12/10/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/index.html">
+<meta property="og:site_name" content="Coding中。。。">
+<meta property="og:description" content="分析研究总结。 对于NativeC++的生命周期函数来说，每一个继承层级都布置了周密的逻辑，例如Actor的BeginPlay中：">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-12.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-29.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-17.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-11.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-18.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-4.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-21.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-23.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-31.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-8.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-6.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-7.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-26.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-30.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-10.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-2.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-20.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-22.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-19.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-28.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-15.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-24.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-1.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-9.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-13.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-14.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-25.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-16.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-27.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-3.png">
+<meta property="og:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-5.png">
+<meta property="article:published_time" content="2026-12-10T14:21:39.000Z">
+<meta property="article:modified_time" content="2026-12-10T14:22:17.140Z">
+<meta property="article:author" content="九日">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-12.png">
+
+<link rel="canonical" href="http://example.com/2026/12/10/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/">
+
+
+<script id="page-configurations">
+  // https://hexo.io/docs/variables.html
+  CONFIG.page = {
+    sidebar: "",
+    isHome : false,
+    isPost : true,
+    lang   : 'zh-CN'
+  };
+</script>
+
+  <title>Lua生命周期 | Coding中。。。</title>
+  
+
+
+
+
+
+
+  <noscript>
+  <style>
+  .use-motion .brand,
+  .use-motion .menu-item,
+  .sidebar-inner,
+  .use-motion .post-block,
+  .use-motion .pagination,
+  .use-motion .comments,
+  .use-motion .post-header,
+  .use-motion .post-body,
+  .use-motion .collection-header { opacity: initial; }
+
+  .use-motion .site-title,
+  .use-motion .site-subtitle {
+    opacity: initial;
+    top: initial;
+  }
+
+  .use-motion .logo-line-before i { left: initial; }
+  .use-motion .logo-line-after i { right: initial; }
+  </style>
+</noscript>
+
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage">
+  <div class="container use-motion">
+    <div class="headband"></div>
+
+    <header class="header" itemscope itemtype="http://schema.org/WPHeader">
+      <div class="header-inner"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏">
+      <span class="toggle-line toggle-line-first"></span>
+      <span class="toggle-line toggle-line-middle"></span>
+      <span class="toggle-line toggle-line-last"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <span class="logo-line-before"><i></i></span>
+      <h1 class="site-title">Coding中。。。</h1>
+      <span class="logo-line-after"><i></i></span>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger">
+    </div>
+  </div>
+</div>
+
+
+
+
+<nav class="site-nav">
+  <ul id="menu" class="main-menu menu">
+        <li class="menu-item menu-item-home">
+
+    <a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a>
+
+  </li>
+        <li class="menu-item menu-item-about">
+
+    <a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a>
+
+  </li>
+        <li class="menu-item menu-item-categories">
+
+    <a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a>
+
+  </li>
+        <li class="menu-item menu-item-archives">
+
+    <a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a>
+
+  </li>
+        <li class="menu-item menu-item-links">
+
+    <a href="/links/" rel="section"><i class="fa fa-link fa-fw"></i>Links</a>
+
+  </li>
+  </ul>
+</nav>
+
+
+
+
+</div>
+    </header>
+
+    
+  <div class="back-to-top">
+    <i class="fa fa-arrow-up"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+
+
+    <main class="main">
+      <div class="main-inner">
+        <div class="content-wrap">
+          
+
+          <div class="content post posts-expand">
+            
+
+    
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/10/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/3333.jpg">
+      <meta itemprop="name" content="九日">
+      <meta itemprop="description" content="饥冻虽切，违己交病">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Coding中。。。">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Lua生命周期
+        </h1>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">发表于</span>
+              
+
+              <time title="创建时间：2026-12-10 22:21:39 / 修改时间：22:22:17" itemprop="dateCreated datePublished" datetime="2026-12-10T22:21:39+08:00">2026-12-10</time>
+            </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分类于</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/lua%E7%9B%B8%E5%85%B3/" itemprop="url" rel="index"><span itemprop="name">lua相关</span></a>
+                </span>
+            </span>
+
+          <br>
+            <span class="post-meta-item" title="本文字数">
+              <span class="post-meta-item-icon">
+                <i class="far fa-file-word"></i>
+              </span>
+                <span class="post-meta-item-text">本文字数：</span>
+              <span>6.4k</span>
+            </span>
+            <span class="post-meta-item" title="阅读时长">
+              <span class="post-meta-item-icon">
+                <i class="far fa-clock"></i>
+              </span>
+                <span class="post-meta-item-text">阅读时长 &asymp;</span>
+              <span>6 分钟</span>
+            </span>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+        <p>分析研究总结。</p>
+<p>对于NativeC++的生命周期函数来说，每一个继承层级都布置了周密的逻辑，例如Actor的BeginPlay中：</p>
+<span id="more"></span>
+
+
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-12.png" alt="image\.png"></p>
+<p>需要进行Components的初始化，这一点是每个Actor必须做的，但并不是每一个继承Actor都要去写这一段。于是每一个Actor重写BeginPlay时，需要加上Super::BeginPlay()用来调用父类的函数（但是<strong>不应该让用户知道这些隐性的代码规律</strong>）。暴露给用户（蓝图或者脚本）事件的函数接口，几乎每一个NativeC++的生命周期函数都对应都一个，比如BeginPlay对应ReceiveBeginPlay，直接在BeginPlay中进行调用。通常使用BlueprintImplementableEvent进行标记，也方便lua等脚本语言去使用。</p>
+<p>这类函数分为Widget和Actor两种类型，Lua的代码，和UE强相关联的基本上就这两种，所以其生命周期也分为这两类来讨论。</p>
+<p>首先复习一下lua绑定。在项目内：</p>
+<p>Actor——找到个典型例子XHUD，很简单就是把路径名字写进去</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image.png" alt="image\.png"></p>
+<p>Widget——项目内有个常用工具</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-29.png" alt="image\.png"></p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-17.png" alt="image\.png"></p>
+<p>XGenerate生成Widget对应的Lua文件，文件名和基础的生命周期函数都会自动打上去，UserWidget专用。</p>
+<p>启动游戏生成actor后都会进行绑定，这些内容就不扯了，源码不少，网上资料一大堆。不过预计以后的项目基本上不会用lua而是用puerts了，后者太好用了。</p>
+<h2 id="Actor——lua生命周期"><a href="#Actor——lua生命周期" class="headerlink" title="Actor——lua生命周期"></a>Actor——lua生命周期</h2><ul>
+<li><strong>UserConstructionScript</strong></li>
+</ul>
+<p>每次工具生成lua时都会自动生成，但是目前没见过谁用。</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-11.png" alt="image\.png"></p>
+<p>ExecuteConstruction内调用，后马上接OnConstruction，然后就是BeginPlay，即每次Actor生成或者放在关卡内就调用，实际运行时只调用一次，但是因为每次在编辑器中修改蓝图都会调用，所以编辑器中可能调用多次。</p>
+<ul>
+<li><strong>ReceiveBeginPlay</strong></li>
+</ul>
+<p>BeginPlay后调用，在游戏正式运行时调用一次。如果说OnConstruction被用于初始化对象属性状态，那么BeginPlay就是用于启动对象的相关功能逻辑的地方。在编辑器的情况下不会调用，只会在运行时进行一次初始化。</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-18.png" alt="image\.png"></p>
+<ul>
+<li><strong>ReceiveTick</strong></li>
+</ul>
+<p>对应Tick函数，每帧调用。</p>
+<p>特别之处在于蓝图中可以设置bAllowReceiveTickEventOnDedicatedServer，如果为false，则不会在DS架构中的服务器中调用。</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-4.png" alt="image\.png"></p>
+<ul>
+<li><strong>ReceiveEndPlay</strong></li>
+</ul>
+<p>其母函数EndPlay和BeginPlay对标，ReveiveEndPlay是在调用过过BeginPlay的Actor中才会被调用，<strong>在Destroy被调用后可能被调用，在ReceiveDestroyed调用之前调用。</strong></p>
+<ul>
+<li><strong>ReceiveDestroyed</strong></li>
+</ul>
+<p>母函数Destroyed，会先调用RouteEndPlay（这个函数内选择是否调用ReceiveEndPlay），然后再调用ReceiveDestroyed。</p>
+<p>关于这两个函数，特别是ReceiveEndPlay的调用规则，需要事先了解Actor被摧毁时的一系列行为。</p>
+<p>首先Destroy，不要搞混了，纯粹的Destroy不带on也不带ed，是用来应用侧主动调用的，看下实现，比较简单：</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-21.png" alt="image\.png"></p>
+<p>可以看出来调用Actor的Destroy其实是调用World的摧毁Actor来进行销毁的，毕竟只有world真正拥有Actor，然后返回PendingKill，含义是指Actor经历过销毁了，已经是处于“危险行列”了。</p>
+<p>World中DestroyActor：</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-23.png" alt="image\.png"></p>
+<p>只截取了一小部分，广播之前会做一系列判断，比如权威性判断，是否是网络句柄（控制器最好不要摧毁）等等；然后调用Destroyed，再然后到下面的Components开始销毁并注销所有的Components，然后是从这个World当中的Actorlist移除这个Actor，最后会标记GC，让其他系统去处理。</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-31.png" alt="image\.png"></p>
+<blockquote>
+<p>非常清晰了，分别是注销component，标记gc，标记actor引用的包，标记component，注销Tick函数。</p>
+</blockquote>
+<p>Destroyed刚好就放在正式销毁之前，官方的解释是it’s about to be destroyed，就是要销毁了赶紧把事情处理完，于是就进入了Actor的Destroyed当中，实现也很简单：</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-8.png" alt="image\.png"></p>
+<p>这里的RouteEndPlay，是一个路由函数，很多地方会调用，看下所有的类型：</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-6.png" alt="image\.png"></p>
+<p>这个类型在会在RouteEndPlay——EndPlay——ReceiveEndPlay中一路传递下去，目前能看到的Native做过特殊处理的地方只有类型RemovedFromWorld的时候会关掉网络复制，即流式传输的世界外的actor不会同步。为什么叫做“路由”函数，个人理解是因为需要这么一个完整脱离多态牵连的的基函数来适配并传输“调用的原因”，比如world自己也会因不同的原因调用到RouteEndPlay，然后销毁时传递给所有的Actor。这样的设计UI的SlateApplication也有类似的。</p>
+<p>所以最终会传递到应用层的ReceiveEndPlay：</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-7.png" alt="image\.png"></p>
+<p>总结：</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-26.png" alt="image\.png"></p>
+<p>上文所示GC的标记是在World的DestoryActor的最后阶段，所以理论上无论在ReceiveEndPlay还是ReceiveDestroyed阶段都是可以安全访问Actor的。但是重点在于ReceiveEndPlay的逻辑定义是“Actor生命的最后时刻”，本质上功能还是完善的，而ReceiveDestroyed的逻辑定义是“被销毁的最后时刻”，从原生Native的角度上看，EndPlay比Destroy就多了一个遍历调用了ReceiveEndPlay，很明显这是暴露给应用层的功能，如果只看原生Native那可能两者确实没有什么区别，但是一般情况下应用层肯定会叠很多注销的逻辑在这里：</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-30.png" alt="image\.png"></p>
+<p>像这里就叠了一大堆输入的注销，所以意思就是如果到了ReceiveDestroyed，虽然确实可以拿到这个Actor，但是输入功能就已经没用了。从设计角度上讲的话，至少不要把和自己应用层相关的功能放在ReceiveDestroyed内，这是一个时序问题。</p>
+<h2 id="Widget——lua生命周期"><a href="#Widget——lua生命周期" class="headerlink" title="Widget——lua生命周期"></a>Widget——lua生命周期</h2><ul>
+<li>Initialize</li>
+</ul>
+<p>虽然UserWidget.cpp里面有一个同名的Initialize函数，但是和lua中代表初始化的这个生命周期函数是无关系的。cpp当中的Initialize没有使用BlueprintImplementableEvent这个标记，所以项目中的Initialize并不会去覆写C++当中的逻辑。</p>
+<p>相关代码在UnLuaManager.cpp这个文件中的Bind函数。</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-10.png" alt="image\.png"></p>
+<p>完成对象绑定之后立即去LuaTable中查找同名函数并调用。</p>
+<p>那么再去找一下Unlua什么时候会调用绑定。</p>
+<p>在UnluaModule.cpp当中。</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-2.png" alt="image\.png"></p>
+<p>这段是在unlua模块启动时（StartupModule）进行的一段，这里监听了GUObjectArray的事件，GUObjectArray本质是UObjectHash.cpp当中的全局UObject（UObjectItem）数组，所以一旦有活跃的新增UObject，都会触发。</p>
+<p>这里注册的时候只传递了this，这是因为使用了观察者模式，FUnLuaModule继承了接口FUObjectCreateListener，重写了NotifyUObjectCreated函数，只要注册了，触发的时候就会在基类调用这个函数，然后由于多态调用到了这个子类。代码就省略了。</p>
+<p>所以最终调用到NotifyUObjectCreated：</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-20.png" alt="image\.png"></p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-22.png" alt="image\.png"></p>
+<p>这下调用链连上了。每次NewObject被加入全局数组的时候，就会触发Initialize。<br>然后反过来看C++UserWidget的Initialize，它的调用触发点是CreateWidget，然而这个函数只会在打开这个Widget让用户看到的时候（而且还没被LRU缓存），才会重新建立触发。</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-19.png" alt="image\.png"></p>
+<p>这是CreateWidget的一段，别的地方都不用看了，这里非常清晰的表明了先NewObject，然后再进行初始化。</p>
+<p>所以最终结论就是：Lua中的生命周期函数Initialize和C++中的同名生命周期函数不一致，Lua的要更早一点。</p>
+<ul>
+<li>OnInitialized</li>
+</ul>
+<p>这个函数其实就藏在上一段分析的末尾Initialize。</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-28.png" alt="image\.png"></p>
+<p>在C++的Initialize的末尾直接调用OnInitialized。也就是说他们的时间顺序应该是UnLuaManager::Initialize-&gt;UUserWidget::Initialize-&gt;OnInitialized。我分析原因应该也是划分了个时间界限，也就是初始化之前，初始化时，初始之后。</p>
+<hr>
+<p>从这里开始，需要插入一段UMG控件树的建立流程。</p>
+<p>紧接上文，宇宙爆炸的起源是UUserWidget的CreateWidget，CreateWidgetInternal这个函数做了很多层重载，目前包括迭代遍历所有子控件，以及提供各种Actor进行调用分析的接口（如World，Instance，Controller等）。</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-15.png" alt="image\.png"></p>
+<p>最终都是创建UUserWidget，初始化，然后进行返回。</p>
+<p>至于这个Initialize做了什么，要我说，如果只针对初始化流程而言，那就是没做什么（X），因为里面除了事件类函数，那就是提供了一个写业务的时机（NativeOnInitialized，但是由上面可得还有更早的Lua），然后就是为UUserWidget填充内容，比如WidgetTree。但是和流程关系不大，所以暂时忽略。</p>
+<blockquote>
+<p>UUserWidget的Initialize为其创建了一个根Widget，指的就是UMG面板里能看到的那个根Widget，一般都是画板。可以说，UUserWidget代表的就是树的根节点，所以整个Slate的创建，重建都是从这里开始。</p>
+</blockquote>
+<p>Slate真正要“显示”出来的入口，和创建的入口是不一样的关键函数：AddToViewport，这个函数和GameViewPortSubsystem有关，这里不看了，毕竟非常多的地方都有调用，甚至Debug的时候都可以调用这个来弹出一些自定义的面板。</p>
+<p>AddToViewport后的某个地方，需要调用TakeWidget，这个函数是SWidget独有的，不关心其他任何事，只关心这个SWidget确实是存在的并且返回出去，好处在于这个函数也可以单独调用返回给其他什么Slate控件里。</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-24.png" alt="image\.png"></p>
+<p>（中间略去一段和GC相关的处理，之后再看）</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-1.png" alt="image\.png"></p>
+<p>在函数的开始部分判断是否存在，没有就调用RebuildWidget，这也是个很重要的函数。结尾写了TakeWidget的实质——应用参数变化，调用事件函数，并返回出去。SynchronizeProperties也是个重要的函数，有时候需要做一些编辑器情况下UMG参数变化实时刷新的需求时，需要用到甚至重写这个虚函数。</p>
+<p>谁在调用TakeWidget呢？我们不需要关心都有谁在调用，本身就是一个偏应用层的函数，但是至少得知道RebuildWidget的时候会调用它。 </p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-9.png" alt="image\.png"></p>
+<p>这里是UUserWidget的RebuildWidget，这个函数本身是个虚函数，在基类UWidget里几乎是个空函数（返回一个new出来的空SSpacer），需要子类去重写，包括基础的按钮控件UButton，UOverlay等每个都需要重写，就像一根画笔，直到这个地方才真正的在调用Slate的一系列语法糖去创建Slate的表现形式。</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-13.png" alt="image\.png"></p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-14.png" alt="image\.png"></p>
+<p>具体的Slate怎么玩就不赘述了，Slate和UMG关联非常大，但其实不是一套东西，我之前调研过一些内容，也不咋感兴趣，就没详细看了<a target="_blank" rel="noopener" href="https://jiuriri.com/2024/11/15/UMG%E4%B8%8ESlate/">UMG与Slate</a>。</p>
+<p>这里的关键点是发现只有UUserWidget的RebuildWidget调用了TakeWidget。证明<strong>UUserWidget是展示UI的基本单位</strong>，想要展示UI，至少得有一个UUserWidget。</p>
+<p>前面说过UUserWidget的RootWidget一般都是画板，也就是CanvasPanel，也就是说，其实是在调用CanvasPanel的TakeWidget：</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-25.png" alt="image\.png"></p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-16.png" alt="image\.png"></p>
+<p>调用插槽自己的TakeWidget。</p>
+<p>上面说过，TakeWidget如果在找不到Widget的时候会调用RebuildWidget来创建，也就是一并新建了所有的控件以及控件树，于是逻辑闭环，一层层深度优先地去遍历到所有要RebuildWidget的Widget。</p>
+<p><em><strong>结论：</strong></em></p>
+<p>1.RebuildWidget是虚函数，可以考虑进行自定义，自己新建一些新的NativeWidget必须要用到；TakeWidget是固定的普通方法，可以从别的地方调用，调用完会自动根据是否存在widget来调用RebuildWidget，而且还会自动更新参数方法SynchronizeProperties，会调用事件函数。</p>
+<p>2.UUserWidget是一个很特殊的Widget，他包含一个WidgetTree的引用，新建控件树时都需要从这这里开始。调用它的RebuildWidget，会调用到RootWidget，也就是CanvasPanel的RebuildWidget，又会进一步调用所有子插槽的TakeWidget。</p>
+<blockquote>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-27.png" alt="image\.png"></p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-3.png" alt="image\.png"></p>
+<p>参考继承链，只要有”包含子控件“的类都可以这样，也不只是Canvas</p>
+</blockquote>
+<p>3.UWidget和SWidget的创建不一定是一致的，这也和本文主题”生命周期“相关联。CreateWidget代表创建控件的UObject实例，RebuildWidget代表的是重组SWidgetTree控件树，在控件树销毁时，UObject实例不一定销毁，是可以复用的。这个特性和LRU缓存关联很大，还有一个典型的例子就是切换关卡的时候，UGameViewportClient被重置，但是GameInstance里的UUserWidget引用还在，可以RebuildWidget直接进行重建。</p>
+<hr>
+<ul>
+<li><p>PreConstruct</p>
+</li>
+<li><p>Construct</p>
+</li>
+</ul>
+<p>两个一起说</p>
+<p><img src="/images/posts/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/image-5.png" alt="image\.png"></p>
+<p>两个函数除了调用的接口不一样别的逻辑几乎是一模一样的，Construct多了一段更新控件Tick的逻辑。</p>
+<p>这个OnWidgetRebuilt，就是RebuildWidget对应的事件函数，而在OnWidgetRebuilt内，很明显的表达了他们的调用规则</p>
+<p>在运行时，两者都会调用一次；</p>
+<p>如果是编辑器预览阶段，Construct不会调用；</p>
+<p>如果编辑器预览阶段，切选项bCanCallPreConstruct（蓝图选项），则可运行一次PreConstruct。</p>
+<p><code>PreConstruct</code> 的定位是<strong>纯视觉预览逻辑</strong>——在编辑器里调整控件外观、布局、颜色等，让设计师在 Designer 面板里能实时看到效果，所以编辑器里也允许执行。</p>
+<p><code>Construct</code> 的定位是<strong>运行时初始化逻辑</strong>——注册事件、请求数据、修改游戏状态等，这些在编辑器预览时执行毫无意义甚至有害，所以被 <code>#if WITH_EDITOR</code> 完全隔离在外。</p>
+<p>对 Lua 的影响就是：**<code>PreConstruct</code>**** 里不能写任何依赖游戏运行时状态的代码**（比如访问 Subsystem、读取玩家数据），因为编辑器预览时这些系统根本不存在，会直接报错或崩溃。</p>
+<ul>
+<li>OnceConstruct</li>
+</ul>
+<p>项目自定义的函数，在新建层级界面时调用，时间点在UWidget生成之后，控件树构造之前，也就是OnInitialize之后PreConstruct之前。</p>
+<ul>
+<li>LuaConstruct</li>
+</ul>
+<p>XMiniMapWidget自定义的函数</p>
+<ul>
+<li>OnOpenCall</li>
+</ul>
+<p>UIManager::OpenPanel_Internal() 可以进行传参</p>
+<ul>
+<li>OnCloseCall</li>
+</ul>
+<p>UIManager::ClosePanel()</p>
+<ul>
+<li><p>Tick</p>
+</li>
+<li><p>Destruct</p>
+</li>
+</ul>
+
+    </div>
+
+    
+    
+    
+
+      <footer class="post-footer">
+
+        
+
+
+        
+    <div class="post-nav">
+      <div class="post-nav-item">
+    <a href="/2026/12/10/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/" rel="prev" title="地图模块源码阅读">
+      <i class="fa fa-chevron-left"></i> 地图模块源码阅读
+    </a></div>
+      <div class="post-nav-item"></div>
+    </div>
+      </footer>
+    
+  </article>
+  
+  
+  
+
+
+
+          </div>
+          
+    <div class="comments" id="gitalk-container"></div>
+
+<script>
+  window.addEventListener('tabs:register', () => {
+    let { activeClass } = CONFIG.comments;
+    if (CONFIG.comments.storage) {
+      activeClass = localStorage.getItem('comments_active') || activeClass;
+    }
+    if (activeClass) {
+      let activeTab = document.querySelector(`a[href="#comment-${activeClass}"]`);
+      if (activeTab) {
+        activeTab.click();
+      }
+    }
+  });
+  if (CONFIG.comments.storage) {
+    window.addEventListener('tabs:click', event => {
+      if (!event.target.matches('.tabs-comment .tab-content .tab-pane')) return;
+      let commentClass = event.target.classList[1];
+      localStorage.setItem('comments_active', commentClass);
+    });
+  }
+</script>
+
+        </div>
+          
+  
+  <div class="toggle sidebar-toggle">
+    <span class="toggle-line toggle-line-first"></span>
+    <span class="toggle-line toggle-line-middle"></span>
+    <span class="toggle-line toggle-line-last"></span>
+  </div>
+
+  <aside class="sidebar">
+    <div class="sidebar-inner">
+
+      <ul class="sidebar-nav motion-element">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <!--noindex-->
+      <div class="post-toc-wrap sidebar-panel">
+          <div class="post-toc motion-element"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#Actor%E2%80%94%E2%80%94lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F"><span class="nav-number">1.</span> <span class="nav-text">Actor——lua生命周期</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#Widget%E2%80%94%E2%80%94lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F"><span class="nav-number">2.</span> <span class="nav-text">Widget——lua生命周期</span></a></li></ol></div>
+      </div>
+      <!--/noindex-->
+
+      <div class="site-overview-wrap sidebar-panel">
+        <div class="site-author motion-element" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="九日"
+      src="/images/3333.jpg">
+  <p class="site-author-name" itemprop="name">九日</p>
+  <div class="site-description" itemprop="description">饥冻虽切，违己交病</div>
+</div>
+<div class="site-state-wrap motion-element">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+          <a href="/archives/">
+        
+          <span class="site-state-item-count">92</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+            <a href="/categories/">
+          
+        <span class="site-state-item-count">15</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+        <span class="site-state-item-count">1</span>
+        <span class="site-state-item-name">标签</span>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author motion-element">
+      <span class="links-of-author-item">
+        <a href="https://github.com/mikasa1x" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;mikasa1x" rel="noopener" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+  </div>
+
+
+
+  <div class="links-of-recent-posts motion-element">
+    <div class="links-of-recent-posts-title">
+      <i class="fa fa-history fa-fw"></i>
+      最近文章
+    </div>
+    <ul class="links-of-recent-posts-list">
+        <li class="links-of-recent-posts-item">
+          <a href="/2026/12/10/Lua%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F/" title="2026&#x2F;12&#x2F;10&#x2F;Lua生命周期&#x2F;">Lua生命周期</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2026/12/10/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/" title="2026&#x2F;12&#x2F;10&#x2F;地图模块源码阅读&#x2F;">地图模块源码阅读</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2026/12/10/%E6%83%85%E6%8A%A5%E4%BB%BB%E5%8A%A1%E6%80%BB%E7%BB%93/" title="2026&#x2F;12&#x2F;10&#x2F;情报任务总结&#x2F;">情报任务总结</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2026/12/10/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/" title="2026&#x2F;12&#x2F;10&#x2F;拾取功能&#x2F;">拾取功能</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2026/12/10/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/" title="2026&#x2F;12&#x2F;10&#x2F;UE网络序列化相关底层摸索&#x2F;">UE网络序列化相关底层摸索</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/23/GAS%E6%8F%92%E4%BB%B6%E5%9F%BA%E6%9C%AC%E6%A6%82%E5%BF%B5/" title="2025&#x2F;11&#x2F;23&#x2F;GAS插件基本概念&#x2F;">GAS插件基本概念</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/17/UE%E7%BD%91%E7%BB%9C%E5%90%8C%E6%AD%A5%E6%A8%A1%E5%9D%97/" title="2025&#x2F;11&#x2F;17&#x2F;UE网络同步模块&#x2F;">UE网络同步模块</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/16/Puerts%E8%84%9A%E6%9C%AC%E6%8F%92%E4%BB%B6/" title="2025&#x2F;11&#x2F;16&#x2F;Puerts脚本插件&#x2F;">UE_Puerts脚本插件</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/15/SlateApplication%E8%BE%93%E5%85%A5%E7%AE%A1%E7%90%86%E4%B8%8ESlate%E6%8E%A7%E4%BB%B6%E8%BF%90%E8%A1%8C%E5%8E%9F%E7%90%86/" title="2025&#x2F;11&#x2F;15&#x2F;SlateApplication输入管理与Slate控件运行原理&#x2F;">SlateApplication输入管理与Slate控件运行原理</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/12/UE%E6%99%BA%E8%83%BD%E6%8C%87%E9%92%88%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/" title="2025&#x2F;11&#x2F;12&#x2F;UE智能指针源码阅读&#x2F;">UE智能指针源码阅读</a>
+        </li>
+    </ul>
+  </div>
+
+      </div>
+
+    </div>
+  </aside>
+  <div id="sidebar-dimmer"></div>
+
+
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        
+
+        
+
+<div class="copyright">
+  
+  &copy; 
+  <span itemprop="copyrightYear">2026</span>
+  <span class="with-love">
+    <i class="fa fa-heart"></i>
+  </span>
+  <span class="author" itemprop="copyrightHolder">九日</span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" class="theme-link" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.org/" class="theme-link" rel="noopener" target="_blank">NexT.Gemini</a> 强力驱动
+  </div>
+
+        
+
+
+
+
+
+
+
+
+      </div>
+    </footer>
+  </div>
+
+  
+  <script src="/lib/anime.min.js"></script>
+  <script src="/lib/velocity/velocity.min.js"></script>
+  <script src="/lib/velocity/velocity.ui.min.js"></script>
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/motion.js"></script>
+
+
+<script src="/js/schemes/pisces.js"></script>
+
+
+<script src="/js/next-boot.js"></script>
+
+
+
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+
+  
+
+<link rel="stylesheet" href="//cdn.jsdelivr.net/npm/gitalk@1/dist/gitalk.min.css">
+
+<script>
+NexT.utils.loadComments(document.querySelector('#gitalk-container'), () => {
+  NexT.utils.getScript('//cdn.jsdelivr.net/npm/gitalk@1/dist/gitalk.min.js', () => {
+    var gitalk = new Gitalk({
+      clientID    : '9c0b290d84f2366fb16f',
+      clientSecret: '144de4df5142a698e6252476ca667f41c64af669',
+      repo        : 'blog-comment',
+      owner       : 'mikasa1x',
+      admin       : ['mikasa1x'],
+      id          : 'c0a87ad45570751f4dbc3fe5d843a1a0',
+        language: '',
+      distractionFreeMode: true
+    });
+    gitalk.render('gitalk-container');
+  }, window.Gitalk);
+});
+</script>
+
+</body>
+</html>
