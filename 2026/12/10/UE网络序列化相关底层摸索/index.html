@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2">
+<meta name="theme-color" content="#222">
+<meta name="generator" content="Hexo 6.3.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+<link rel="stylesheet" href="/lib/font-awesome/css/all.min.css">
+
+<script id="hexo-configurations">
+    var NexT = window.NexT || {};
+    var CONFIG = {"hostname":"example.com","root":"/","scheme":"Gemini","version":"7.8.0","exturl":false,"sidebar":{"position":"left","display":"post","padding":18,"offset":12,"onmobile":false},"copycode":{"enable":false,"show_result":false,"style":null},"back2top":{"enable":true,"sidebar":false,"scrollpercent":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"fancybox":false,"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":"gitalk","storage":true,"lazyload":false,"nav":null,"activeClass":"gitalk"},"algolia":{"hits":{"per_page":10},"labels":{"input_placeholder":"Search for Posts","hits_empty":"We didn't find any results for the search: ${query}","hits_stats":"${hits} results found in ${time} ms"}},"localsearch":{"enable":false,"trigger":"auto","top_n_per_article":1,"unescape":false,"preload":false},"motion":{"enable":true,"async":false,"transition":{"post_block":"fadeIn","post_header":"slideDownIn","post_body":"slideDownIn","coll_header":"slideLeftIn","sidebar":"slideUpIn"}},"path":"search.json"};
+  </script>
+
+  <meta name="description" content="FObjectReplicator、ActorChannel与NetGUID之间的关系首先，Actor（包括其Component和SubObject）和以上所有概念都是一一对应的关系。  属性同步  RPC调用  Actor同步   接之前的文，Actor在服务端与客户端之间进行网络同步，主要是进行属性值同步与RPC调用，还有一个关键的同步就是Actor本身的生命周期，即首次Spawn（从这开始都">
+<meta property="og:type" content="article">
+<meta property="og:title" content="UE网络序列化相关底层摸索">
+<meta property="og:url" content="http://example.com/2026/12/10/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/index.html">
+<meta property="og:site_name" content="Coding中。。。">
+<meta property="og:description" content="FObjectReplicator、ActorChannel与NetGUID之间的关系首先，Actor（包括其Component和SubObject）和以上所有概念都是一一对应的关系。  属性同步  RPC调用  Actor同步   接之前的文，Actor在服务端与客户端之间进行网络同步，主要是进行属性值同步与RPC调用，还有一个关键的同步就是Actor本身的生命周期，即首次Spawn（从这开始都">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/img_v3_02118_a7d16b82-e5d9-4f17-be00-da412d91d73g.jpg">
+<meta property="og:image" content="http://example.com/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/image.png">
+<meta property="og:image" content="http://example.com/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/ea993e5cad47.jpg">
+<meta property="og:image" content="http://example.com/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/image-1.png">
+<meta property="og:image" content="http://example.com/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/image-3.png">
+<meta property="og:image" content="http://example.com/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/image-6.png">
+<meta property="og:image" content="http://example.com/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/image-5.png">
+<meta property="og:image" content="http://example.com/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/image-2.png">
+<meta property="og:image" content="http://example.com/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/image-4.png">
+<meta property="article:published_time" content="2026-12-10T12:57:39.000Z">
+<meta property="article:modified_time" content="2026-12-10T13:00:57.044Z">
+<meta property="article:author" content="九日">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/img_v3_02118_a7d16b82-e5d9-4f17-be00-da412d91d73g.jpg">
+
+<link rel="canonical" href="http://example.com/2026/12/10/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/">
+
+
+<script id="page-configurations">
+  // https://hexo.io/docs/variables.html
+  CONFIG.page = {
+    sidebar: "",
+    isHome : false,
+    isPost : true,
+    lang   : 'zh-CN'
+  };
+</script>
+
+  <title>UE网络序列化相关底层摸索 | Coding中。。。</title>
+  
+
+
+
+
+
+
+  <noscript>
+  <style>
+  .use-motion .brand,
+  .use-motion .menu-item,
+  .sidebar-inner,
+  .use-motion .post-block,
+  .use-motion .pagination,
+  .use-motion .comments,
+  .use-motion .post-header,
+  .use-motion .post-body,
+  .use-motion .collection-header { opacity: initial; }
+
+  .use-motion .site-title,
+  .use-motion .site-subtitle {
+    opacity: initial;
+    top: initial;
+  }
+
+  .use-motion .logo-line-before i { left: initial; }
+  .use-motion .logo-line-after i { right: initial; }
+  </style>
+</noscript>
+
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage">
+  <div class="container use-motion">
+    <div class="headband"></div>
+
+    <header class="header" itemscope itemtype="http://schema.org/WPHeader">
+      <div class="header-inner"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏">
+      <span class="toggle-line toggle-line-first"></span>
+      <span class="toggle-line toggle-line-middle"></span>
+      <span class="toggle-line toggle-line-last"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <span class="logo-line-before"><i></i></span>
+      <h1 class="site-title">Coding中。。。</h1>
+      <span class="logo-line-after"><i></i></span>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger">
+    </div>
+  </div>
+</div>
+
+
+
+
+<nav class="site-nav">
+  <ul id="menu" class="main-menu menu">
+        <li class="menu-item menu-item-home">
+
+    <a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a>
+
+  </li>
+        <li class="menu-item menu-item-about">
+
+    <a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a>
+
+  </li>
+        <li class="menu-item menu-item-categories">
+
+    <a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a>
+
+  </li>
+        <li class="menu-item menu-item-archives">
+
+    <a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a>
+
+  </li>
+        <li class="menu-item menu-item-links">
+
+    <a href="/links/" rel="section"><i class="fa fa-link fa-fw"></i>Links</a>
+
+  </li>
+  </ul>
+</nav>
+
+
+
+
+</div>
+    </header>
+
+    
+  <div class="back-to-top">
+    <i class="fa fa-arrow-up"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+
+
+    <main class="main">
+      <div class="main-inner">
+        <div class="content-wrap">
+          
+
+          <div class="content post posts-expand">
+            
+
+    
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/10/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/3333.jpg">
+      <meta itemprop="name" content="九日">
+      <meta itemprop="description" content="饥冻虽切，违己交病">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Coding中。。。">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          UE网络序列化相关底层摸索
+        </h1>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">发表于</span>
+              
+
+              <time title="创建时间：2026-12-10 20:57:39 / 修改时间：21:00:57" itemprop="dateCreated datePublished" datetime="2026-12-10T20:57:39+08:00">2026-12-10</time>
+            </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分类于</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/%E8%99%9A%E5%B9%BB%E5%BC%95%E6%93%8E%E7%B3%BB%E5%88%97/" itemprop="url" rel="index"><span itemprop="name">虚幻引擎系列</span></a>
+                </span>
+            </span>
+
+          <br>
+            <span class="post-meta-item" title="本文字数">
+              <span class="post-meta-item-icon">
+                <i class="far fa-file-word"></i>
+              </span>
+                <span class="post-meta-item-text">本文字数：</span>
+              <span>14k</span>
+            </span>
+            <span class="post-meta-item" title="阅读时长">
+              <span class="post-meta-item-icon">
+                <i class="far fa-clock"></i>
+              </span>
+                <span class="post-meta-item-text">阅读时长 &asymp;</span>
+              <span>12 分钟</span>
+            </span>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+        <h2 id="FObjectReplicator、ActorChannel与NetGUID之间的关系"><a href="#FObjectReplicator、ActorChannel与NetGUID之间的关系" class="headerlink" title="FObjectReplicator、ActorChannel与NetGUID之间的关系"></a>FObjectReplicator、ActorChannel与NetGUID之间的关系</h2><p>首先，Actor（包括其Component和SubObject）和以上所有概念都是一一对应的关系。</p>
+<ul>
+<li><p>属性同步</p>
+</li>
+<li><p>RPC调用</p>
+</li>
+<li><p>Actor同步</p>
+</li>
+</ul>
+<p>接之前的文，Actor在服务端与客户端之间进行网络同步，主要是进行属性值同步与RPC调用，还有一个关键的同步就是Actor本身的生命周期，即首次Spawn（从这开始都指需要同步的Spawn）之后属性和RPC才有意义。首次Spawn的时候需要对Actor进行序列化，即属性类型和RPC函数本身，此外还需要知道Actor“从何而来”，比如基于什么创建，父类是什么，于是需要得知对应的CDO是哪个。</p>
+<p>一般情况下每次Spawn不会直接直白地传递例如&#x2F;Game&#x2F;Maps&#x2F;MyMap.PersistentLevel.MyActor_1.MyComponent这样的路径来找到CDO，他只在第一次Spawn时传递，同时传递一个NetGUID，这个ID与路径进行一一映射，此后的Spawn就只需要传递一个NetGUID就行了。</p>
+<p>无论是服务端和客户端，Actor的序列化信息都是在对应的UActorChannel初始化时创建的，也就是“服务端Spawn，客户端收到创建信息”时。此后每次同步，调用ActorChannel的ReplicateActor。</p>
+<ul>
+<li>总结：初始化时创建ActorChannel，构造FObjectReplicator，分配NetGUID，序列化整个需要同步的属性构成（标记UPROPERTY且与CDO值不一致），然后在每次同步的时候调用ActorChannel的ReplicateActor，序列化需要更新的属性构成（属性比对），下面来分析这个过程。</li>
+</ul>
+<span id="more"></span>
+
+<h3 id="FObjectReplicator"><a href="#FObjectReplicator" class="headerlink" title="FObjectReplicator"></a>FObjectReplicator</h3><p>负责以数据驱动的方式检测UObject（Actor、Component）相关属性和RPC网络同步；同时与Channel进行对接，负责Actor的数据序列化。</p>
+<p><img src="/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/img_v3_02118_a7d16b82-e5d9-4f17-be00-da412d91d73g.jpg" alt="img\_v3\_02118\_a7d16b82\-e5d9\-4f17\-be00\-da412d91d73g\.jpg"></p>
+<p>FObjectReplicator与Actor是一一对应的关系，包括Component，以及其他可复制的UObject，所以有一种优化方式是尽量减少Actor的Component，因为可以减少这个Actor间接对应的FObjectReplicator数量，也就减少了FObjectReplicator对每一个对象添加的NetGUID量，也就降低了数据包头部负载。</p>
+<blockquote>
+<p>假如玩家Actor拥有HealthComponent、AmmoComponent、StaminaComponent，那么无论如何，都会分为三个不同的FObjectReplicator分别进行处理：在进行属性检查时，虽然检查的属性数量不会变，但是会分为三次不同的检查，从CPU角度上违背了局部性原理；同步时分为三个独立数据块，每个都有头部信息，协议开销大。</p>
+</blockquote>
+<p>关键属性：</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">public</span>:</span><br><span class="line">    <span class="comment">// 保存属性变更历史记录，进行属性对比，确定需要同步哪些内容</span></span><br><span class="line">    TSharedPtr&lt;<span class="keyword">class</span> <span class="title class_">FReplicationChangelistMgr</span>&gt; ChangelistMgr;</span><br><span class="line">    <span class="comment">// 存放在NetDriver中，描述属性的信息和内存布局</span></span><br><span class="line">    TSharedPtr&lt;FRepLayout&gt; RepLayout;</span><br><span class="line">    <span class="comment">// 记录对象在这条连接下的发送状态</span></span><br><span class="line">    TUniquePtr&lt;FRepState&gt;  RepState;</span><br><span class="line">    TUniquePtr&lt;FRepState&gt; CheckpointRepState;</span><br></pre></td></tr></table></figure>
+
+
+
+<h4 id="RepLayout"><a href="#RepLayout" class="headerlink" title="RepLayout"></a>RepLayout</h4><p>初始化：</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/** Creates a new FRepLayout for the given class. */</span></span><br><span class="line">    <span class="function">ENGINE_API <span class="type">static</span> TSharedPtr&lt;FRepLayout&gt; <span class="title">CreateFromClass</span><span class="params">(UClass* InObjectClass, <span class="type">const</span> UNetConnection* ServerConnection = <span class="literal">nullptr</span>, <span class="type">const</span> ECreateRepLayoutFlags Flags = ECreateRepLayoutFlags::None)</span></span>;</span><br><span class="line"></span><br><span class="line">    <span class="comment">/** Creates a new FRepLayout for the given struct. */</span></span><br><span class="line">    <span class="function">ENGINE_API <span class="type">static</span> TSharedPtr&lt;FRepLayout&gt; <span class="title">CreateFromStruct</span><span class="params">(UStruct * InStruct, <span class="type">const</span> UNetConnection* ServerConnection = <span class="literal">nullptr</span>, <span class="type">const</span> ECreateRepLayoutFlags Flags = ECreateRepLayoutFlags::None)</span></span>;</span><br><span class="line"></span><br><span class="line">    <span class="comment">/** Creates a new FRepLayout for the given function. */</span></span><br><span class="line">    <span class="function"><span class="type">static</span> TSharedPtr&lt;FRepLayout&gt; <span class="title">CreateFromFunction</span><span class="params">(UFunction* InFunction, <span class="type">const</span> UNetConnection* ServerConnection = <span class="literal">nullptr</span>, <span class="type">const</span> ECreateRepLayoutFlags Flags = ECreateRepLayoutFlags::None)</span></span>;</span><br></pre></td></tr></table></figure>
+
+
+
+<p>以CreateFromClass为例，</p>
+<p>CreatFromClass-&gt;InitFromClass-&gt;SetUpRuntimeReplicationData(InObjectClass)</p>
+<p>用于收集需要复制的信息：</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">TArray&lt;FProperty*&gt; NetProperties;</span><br><span class="line">    <span class="keyword">for</span> (TFieldIterator&lt;FField&gt; <span class="built_in">It</span>(<span class="keyword">this</span>, EFieldIteratorFlags::ExcludeSuper); It; ++It)</span><br><span class="line">    &#123;</span><br><span class="line">        <span class="keyword">if</span> (FProperty* Prop = <span class="built_in">CastField</span>&lt;FProperty&gt;(*It))</span><br><span class="line">        &#123;</span><br><span class="line">            <span class="keyword">if</span> ((Prop-&gt;PropertyFlags &amp; CPF_Net) &amp;&amp; Prop-&gt;<span class="built_in">GetOwner</span>&lt;UObject&gt;() == <span class="keyword">this</span>)</span><br><span class="line">            &#123;</span><br><span class="line">                NetProperties.<span class="built_in">Add</span>(Prop);</span><br><span class="line">            &#125;</span><br><span class="line">        &#125;</span><br><span class="line">    &#125;</span><br></pre></td></tr></table></figure>
+
+<p>对于属性同步来说，不支持TMap和TSet（Iris之前），于是基本上只考虑基础类型和TArray，于是所收集的信息需要多加一层来适配TArray、STRUCT嵌套这种数组类类型。</p>
+<p>具体的方式就是存入ShadowBuffer中，此后每次进行属性同步的时候，就会取对比这个ShadowBuffer内的值。对于服务端来说，每一次Actor中的值需要同步了，就会和ShadowBuffer内的值进行对比，筛选出一个只有变化了的值的Changelist；对于同步的客户端来说，一个经常会用到的功能就是RepNotify回调函数，他会返回一个OldValue值，这个OldValue值其实就是取自这个ShadowBuffer。</p>
+<blockquote>
+<p>Shadowbuffer作用：</p>
+<ul>
+<li><p>服务端进行changelist筛选，带宽只用于传输变化的值</p>
+</li>
+<li><p>客户端进行旧值留存，方便进行回调传参比对旧值新值</p>
+</li>
+<li><p>客户端同步过程可能会存在插值过程，需要shadowbuffer保留这个权威的旧值</p>
+</li>
+</ul>
+</blockquote>
+<p>关于属性如何进行描述，序列化，可以参考这个：<a target="_blank" rel="noopener" href="https://zhuanlan.zhihu.com/p/1896965175850022337">知乎</a>，认为是讲的比较清晰的。</p>
+<p>引用参考：虚幻源码RepLayout.h 注释段</p>
+<hr>
+<p>关键在于FRepLayout类的两个属性：</p>
+<p>&#x2F;** Top level Layout Commands. *&#x2F;</p>
+<p>TArray&lt;FRepParentCmd&gt; Parents;</p>
+<p>&#x2F;** All Layout Commands. *&#x2F;</p>
+<p>TArray&lt;FRepLayoutCmd&gt; Cmds;</p>
+<p>Parents这里注释的解释为“顶层属性”，顾名思义，即为我们正常使用属性同步时标记的属性，标记了几个属性，Parent就对应含有多少个元素。</p>
+<p>而Cmds象征了更具体的属性层级信息，由于需要同步例如TArray或者Struct这样的多层级层次结构，采用这两个属性相辅相成。</p>
+<blockquote>
+<p>Cmd的作用（源码注释）：</p>
+<ul>
+<li><p>基本数据类型是什么。</p>
+</li>
+<li><p>数据在内存中的布局方式。</p>
+</li>
+<li><p>数据应该如何序列化。</p>
+</li>
+<li><p>数据应该如何比较（对象、结构体等实例之间）。</p>
+</li>
+<li><p>数据在改变时是否应触发通知（RepNotifies）。</p>
+</li>
+<li><p>数据是否具有条件性（例如，发送到部分或所有连接时可能被跳过）。</p>
+</li>
+</ul>
+</blockquote>
+<p>下面开始介绍这两个Cmd的结构。</p>
+<p>FRepParentCmd：</p>
+<p>FProperty* Property;</p>
+<p>&#x2F;** Absolute offset of property in Object Memory. <em>&#x2F;</em></p>
+<p><em>int32 Offset;</em></p>
+<p><em>&#x2F;</em>* Absolute offset of property in Shadow Memory. *&#x2F;</p>
+<p>int32 ShadowOffset;</p>
+<p>uint16 CmdStart;</p>
+<p>uint16 CmdEnd;</p>
+<ul>
+<li><p>Offset 即此属性在此结构体中的偏移值</p>
+</li>
+<li><p>ShadowOffset 也是偏移值，但是是通过内存对齐排序过后的偏移值，可以直接理解成优化后的偏移值</p>
+</li>
+<li><p>CmdStart和CmdEnd，所包含的RepLayoutCmd的左右边界</p>
+</li>
+</ul>
+<p>FRepLayoutCmd：</p>
+<p>&#x2F;** Pointer back to property, used for NetSerialize calls, etc. <em>&#x2F;</em></p>
+<p><em>FProperty</em> Property;</p>
+<p>&#x2F;** For arrays, this is the cmd index to jump to, to skip this arrays inner elements. <em>&#x2F;</em></p>
+<p><em>uint16 EndCmd;</em></p>
+<p><em>&#x2F;</em>* For arrays, element size of data. <em>&#x2F;</em></p>
+<p><em>uint16 ElementSize;</em></p>
+<p><em>&#x2F;</em>* Absolute offset of property in Object Memory. <em>&#x2F;</em></p>
+<p><em>int32 Offset;</em></p>
+<p><em>&#x2F;</em>* Absolute offset of property in Shadow Memory. <em>&#x2F;</em></p>
+<p><em>int32 ShadowOffset;</em></p>
+<p><em>&#x2F;</em>* Handle relative to start of array, or top list. <em>&#x2F;</em></p>
+<p><em>uint16 RelativeHandle;</em></p>
+<p><em>&#x2F;</em>* Index into Parents. <em>&#x2F;</em></p>
+<p><em>uint16 ParentIndex;</em></p>
+<p><em>&#x2F;</em>* Used to determine if property is still compatible *&#x2F;</p>
+<p>uint32 CompatibleChecksum;</p>
+<p>ERepLayoutCmdType Type;</p>
+<p>ERepLayoutCmdFlags Flags;</p>
+<ul>
+<li><p>Offset和ShadowOffset和RepParentCmd一致</p>
+</li>
+<li><p>RelativeHandle    自行递增的index，例如一个ParentCmd含有三个LayoutCmd，则依次123递增</p>
+</li>
+<li><p>EndCmd    对于ParentCmd中的EndCmd</p>
+</li>
+<li><p>ParentIndex   顶级属性的索引</p>
+</li>
+</ul>
+<p>关联：</p>
+<p>例如有一个属性TestStruct被UPROPERTY标记，则此属性关联一个RepParentCmd；如果是一个基础属性，则关联一个RepParentCmd和一个PepLayoutCmd；如果是一个TArray的动态数组，则生成一个RepParentCmd和一个PepLayoutCmd，并额外生成一个和Array的元素关联的PepLayoutCmd（需要展开时展开）；如果是C风格的数组，那么会生成n个RepParentCmd和PepLayoutCmd，有多少元素就会生成多少套cmd；如果是嵌套的Struct，就会将一层层将元素展开，平铺成一列的RepLayoutCmd。</p>
+<p>如果是实现了NetDeltaSerialize的Struct，就不会生成LayoutCmd，由用户自定义去生成它的内存分布逻辑。比如FastArray。</p>
+<p>Flags的意义：</p>
+<figure class="highlight plaintext"><figcaption><span>Text</span></figcaption><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">IsLifetime          → 有效的生命周期属性（GetLifetimeReplicatedProps 中注册过）</span><br><span class="line">IsConditional       → 有次级条件需要检查（非 COND_None）</span><br><span class="line">IsConfig            → 来自配置文件的默认值</span><br><span class="line">IsCustomDelta       → 使用自定义 Delta 压缩（FastArray 等），与 IsNetSerialize 互斥</span><br><span class="line">IsNetSerialize      → 使用自定义网络序列化，与 IsCustomDelta 互斥</span><br><span class="line">IsStructProperty    → 是 FStructProperty</span><br><span class="line">IsZeroConstructible → 可以用 memset 0 初始化</span><br><span class="line">IsFastArray         → 是 FFastArraySerializer 子类</span><br><span class="line">HasObjectProperties → 包含 UObject 引用（可能在嵌套属性中）</span><br><span class="line">HasNetSerializeProperties → 包含 NetSerialize 属性</span><br><span class="line">HasDynamicArrayProperties → 包含动态数组属性</span><br></pre></td></tr></table></figure>
+
+
+
+<p>简单地讲，就是拥有一个结构通过内存偏移的方式来描述需要同步的属性的内存布局，是哪个父类的，有哪些子类，相对位置又在哪，这样的处理方式很方便来处理例如TArray与Struct之间层级的关系。这个结构的基本单位就叫做Cmd，或者叫“命令”，因为本质就是相对偏移。个人理解为当遍历Actor的属性时，需要“下达命令”来偏移多少个内存进行属性读取，而什么情况下具体偏移多少个的具体数量就在序列化的时候提前存好了放在Layout里，这些是服务端客户端一开始就同步好的内容。而Layout本体内容是放在NetDriver里的，因为属性同步是需要同步到多客户端的。</p>
+<p><img src="/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/image.png" alt="image\.png"></p>
+<p>上知乎偷的图：</p>
+<p><img src="/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/ea993e5cad47.jpg"></p>
+<h4 id="FReplicationChangelistMgr"><a href="#FReplicationChangelistMgr" class="headerlink" title="FReplicationChangelistMgr"></a>FReplicationChangelistMgr</h4><blockquote>
+<p>保存变更记录</p>
+</blockquote>
+<p>FRepLayout是“描述”属性的内存布局以方便遍历属性时读取的结构，而FReplicationChangelistMgr就是真正存储属性变更历史记录数据的地方，用于以对象为单位进行数据比对。</p>
+<blockquote>
+<p>原官方注释：</p>
+<ul>
+<li><p>FReplicationChangelistMgr 管理某个特定被复制对象的变更列表，这些变更自对象开始复制以来发生</p>
+</li>
+<li><p>一旦历史记录完全满了，第一个变更列表将与下一个合并（释放一个槽位）</p>
+</li>
+<li><p>这样我们始终为正在加入的玩家保留完整的历史记录</p>
+</li>
+<li><p>然后所有连接都使用这些信息来共享比较工作，以确定要发送给每个连接的内容</p>
+</li>
+<li><p>连接将发送自上次检查以来的新变更列表</p>
+</li>
+</ul>
+</blockquote>
+<p>观察FReplicationChangelistMgr结构：</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">class</span> <span class="title class_">FReplicationChangelistMgr</span> : <span class="keyword">public</span> FNoncopyable</span><br><span class="line">&#123;</span><br><span class="line">    ......</span><br><span class="line"><span class="keyword">private</span>:</span><br><span class="line">    uint32 LastReplicationFrame;</span><br><span class="line">    uint32 LastInitialReplicationFrame;</span><br><span class="line">    FRepChangelistState RepChangelistState;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>发现在真正存储属性同步历史记录RepChangelistState之前其实相当于多包了一层，记录了上一次同步帧号LastReplicationFrame和上一次初始复制的帧号LastInitialReplicationFrame。数据比对，理论上的比对对象应该是所有连接的客户端上的Actor，所以会产生同一个Actor在不同的连接上多次比对的情况。值得一提的是，对于单个Actor来说FReplicationChangelistMgr的结构只会在UNetDriver的Map中存储一次，也就是说所有连接上的同一个Actor只需要和这一个Actor的Mgr数据进行比对就行。</p>
+<p>不过虚幻引擎默认开启<code>GShareShadowState</code>也就是共享比对结果，在一定条件下，多个连接的相同Actor只需要比对一次，然后共享这次比对结果就行，避免了在一次同步周期内进行了多次比较，其依据就是这里储存的同步帧号和NetDriver里的帧号进行比对，如果相同的话就不需要重新比对了。当然还有更多的条件，例如条件复制，可靠性要求，网络要求等等，这里不过多展开。</p>
+<hr>
+<h4 id="FRepChangelistState"><a href="#FRepChangelistState" class="headerlink" title="FRepChangelistState"></a>FRepChangelistState</h4><p>具体存储同步记录的地方，本质上是一个循环数组。</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">class</span> <span class="title class_">FRepChangelistState</span> : <span class="keyword">public</span> FNoncopyable</span><br><span class="line">&#123;</span><br><span class="line"><span class="keyword">public</span>:</span><br><span class="line">    ......</span><br><span class="line">    <span class="comment">/** Circular buffer of changelists. */</span></span><br><span class="line">    FRepChangedHistory ChangeHistory[MAX_CHANGE_HISTORY];</span><br><span class="line">    <span class="comment">/** Latest state of all property data. Not used on Clients, only used on Servers if Shadow State is enabled. */</span></span><br><span class="line">    FRepStateStaticBuffer StaticBuffer;</span><br><span class="line">    ......</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>MAX_CHANGE_HISTORY一般为64，超过了最大数量，最早的同步的记录会合并。FRepStateStaticBuffer是最近一次同步的完整状态快照，而ChangeHistory可以理解成增量的变化记录，一般情况下，StaticBuffer是进行属性比对的直接目标，而ChangeHistory用于支持完成类似可靠UDP的一系列功能。</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">struct</span> <span class="title class_">ENGINE_API</span> FRepStateStaticBuffer : <span class="keyword">public</span> FNoncopyable</span><br><span class="line">&#123;</span><br><span class="line">    ......</span><br><span class="line"><span class="keyword">private</span>:</span><br><span class="line">    <span class="comment">// Properties will be copied in here so memory needs aligned to largest type</span></span><br><span class="line">    TArray&lt;uint8, TAlignedHeapAllocator&lt;<span class="number">16</span>&gt;&gt; Buffer;</span><br><span class="line">    TSharedRef&lt;<span class="type">const</span> FRepLayout&gt; RepLayout;</span><br><span class="line">    ......</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<blockquote>
+<p>可靠UDP相关：</p>
+<p>FSendingRepState::ChangeHistory</p>
+<p>和FRepChangelistState类似的一个循环缓冲记录，用来记录<strong>已发送但未ACK的changelist</strong>，用于基于连接的重传，每个连接都有一个，毕竟<strong>每一个连接的进度是不一样的</strong>。</p>
+</blockquote>
+<hr>
+<p>初创建Actor时同时进行属性序列化，调用的是ActorChannel::ReplicateActor，对应的是虚幻三大网络同步中的“Actor同步”，后续同步的时候调用FObjectReplicator::ReplicateProperties，这里就是真正进行属性同步的地方。</p>
+<p><code>TSharedPtr&lt;class FReplicationChangelistMgr&gt; ChangelistMgr;</code></p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">if</span> WITH_PUSH_MODEL</span></span><br><span class="line">    FRepChangelistState* ChangelistState = ChangelistMgr-&gt;<span class="built_in">GetRepChangelistState</span>();</span><br><span class="line"></span><br><span class="line">    <span class="type">bool</span> bHasDirtyCustomDeltaProperties = <span class="literal">false</span>;</span><br><span class="line"></span><br><span class="line">    <span class="type">const</span> UEPushModelPrivate::FPushModelPerNetDriverHandle Handle = ChangelistState-&gt;<span class="built_in">GetPushModelObjectHandle</span>();</span><br><span class="line">    <span class="keyword">if</span> (Handle.<span class="built_in">IsValid</span>())</span><br><span class="line">    &#123;</span><br><span class="line">        <span class="keyword">if</span> (UEPushModelPrivate::FPushModelPerNetDriverState* PushModelState = UEPushModelPrivate::<span class="built_in">GetPerNetDriverState</span>(Handle))</span><br><span class="line">        &#123;</span><br><span class="line">            <span class="type">const</span> uint16 NumLifetimeCustomDeltaProperties = FNetSerializeCB::<span class="built_in">GetNumLifetimeCustomDeltaProperties</span>(*RepLayout);</span><br><span class="line"></span><br><span class="line">            <span class="keyword">for</span> (uint16 CustomDeltaProperty = <span class="number">0</span>; CustomDeltaProperty &lt; NumLifetimeCustomDeltaProperties; ++CustomDeltaProperty)</span><br><span class="line">            &#123;</span><br><span class="line">                <span class="keyword">if</span> (PushModelState-&gt;<span class="built_in">IsPropertyDirty</span>(FNetSerializeCB::<span class="built_in">GetLifetimeCustomDeltaPropertyRepIndex</span>(*RepLayout, CustomDeltaProperty)))</span><br><span class="line">                &#123;</span><br><span class="line">                    bHasDirtyCustomDeltaProperties = <span class="literal">true</span>;</span><br><span class="line">                    <span class="keyword">break</span>;</span><br><span class="line">                &#125;</span><br><span class="line">            &#125;</span><br><span class="line">        &#125;</span><br><span class="line">    &#125;</span><br><span class="line"><span class="meta">#<span class="keyword">endif</span></span></span><br></pre></td></tr></table></figure>
+
+<p>这里进行PushModel的脏数据处理，手动标记为脏的数据即进行同步。</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// Replicate properties in the layout</span></span><br><span class="line"><span class="type">const</span> <span class="type">bool</span> bHasRepLayout = RepLayout-&gt;<span class="built_in">ReplicateProperties</span>(SendingRepState, ChangelistMgr-&gt;<span class="built_in">GetRepChangelistState</span>(), (uint8*)Object, ObjectClass, OwningChannel, Writer, RepFlags);</span><br></pre></td></tr></table></figure>
+
+
+
+<p>这里进行属性的同步</p>
+<blockquote>
+<p>RepLayout的ReplicateProperties正是进行ShadowBuffer数据对比的地方，特殊处理了Array类的同步，如果Array的大小发生变化，则一整个Array都需要变化，但是内部进行了优化，只有已经变化的值才会发生改变，不过这种方式仍然避免不了删除一个值造成后面一大片全同步的情况，所以才有FastArray这种方式</p>
+</blockquote>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">if</span> WITH_PUSH_MODEL</span></span><br><span class="line">        <span class="type">const</span> int32 WriterBits = Writer.<span class="built_in">GetNumBits</span>();</span><br><span class="line"><span class="meta">#<span class="keyword">endif</span> <span class="comment">// WITH_PUSH_MODEL</span></span></span><br><span class="line"></span><br><span class="line">        <span class="type">bool</span> bSkippedPropertyCondition = <span class="literal">false</span>;</span><br><span class="line">        <span class="built_in">ReplicateCustomDeltaProperties</span>(Writer, RepFlags, bSkippedPropertyCondition);</span><br></pre></td></tr></table></figure>
+
+
+
+<p>自定义属性的同步（如FastArray）</p>
+<h4 id="FRepState"><a href="#FRepState" class="headerlink" title="FRepState"></a>FRepState</h4><p>对于服务器来说，每个玩家都有不同的网络连接状态，所以对于不同玩家的Actor就需要保存有不同的连接状态。</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">class</span> <span class="title class_">FRepState</span> : <span class="keyword">public</span> FNoncopyable</span><br><span class="line">&#123;</span><br><span class="line"><span class="keyword">private</span>:</span><br><span class="line">    <span class="keyword">friend</span> FRepLayout;</span><br><span class="line">    <span class="built_in">FRepState</span>() &#123;&#125;</span><br><span class="line">    <span class="comment">/** May be null on connections that don&#x27;t receive properties. */</span></span><br><span class="line">    TUniquePtr&lt;FReceivingRepState&gt; ReceivingRepState;</span><br><span class="line">    <span class="comment">/** May be null on connections that don&#x27;t send properties. */</span></span><br><span class="line">    TUniquePtr&lt;FSendingRepState&gt; SendingRepState;</span><br><span class="line">    ...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>分为发送状态和接受状态，一般情况下，属性同步是从服务端同步到各个客户端，所以服务端通过SendingRepState发送同步数据，客户端通过ReceivingRepState接收同步数据。</p>
+<blockquote>
+<p>基于RepState的回放系统</p>
+</blockquote>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/** Replication State needed to track received properties. */</span></span><br><span class="line"><span class="keyword">class</span> <span class="title class_">FReceivingRepState</span> : <span class="keyword">public</span> FNoncopyable</span><br><span class="line">&#123;</span><br><span class="line"><span class="keyword">private</span>:</span><br><span class="line">    <span class="keyword">friend</span> <span class="keyword">class</span> <span class="title class_">FRepLayout</span>;</span><br><span class="line">    <span class="built_in">FReceivingRepState</span>(FRepStateStaticBuffer&amp;&amp; InStaticBuffer);</span><br><span class="line"><span class="keyword">public</span>:</span><br><span class="line">    <span class="function"><span class="type">void</span> <span class="title">CountBytes</span><span class="params">(FArchive&amp; Ar)</span> <span class="type">const</span></span>;</span><br><span class="line">    <span class="comment">/** Latest state of all property data. Only valid on clients. */</span></span><br><span class="line">    FRepStateStaticBuffer StaticBuffer;</span><br><span class="line">    <span class="comment">/** Map of Absolute Property Offset to GUID Reference for properties. */</span></span><br><span class="line">    FGuidReferencesMap GuidReferencesMap;</span><br><span class="line">    <span class="comment">/** List of properties that have RepNotifies that we will need to call on Clients. */</span></span><br><span class="line">    TArray&lt;FProperty*&gt; RepNotifies;</span><br><span class="line">    <span class="comment">/**</span></span><br><span class="line"><span class="comment">     * Holds MetaData (such as array index) for RepNotifies.</span></span><br><span class="line"><span class="comment">     * Only used for CustomDeltaProperties.</span></span><br><span class="line"><span class="comment">     */</span></span><br><span class="line">    TMap&lt;FProperty*, TArray&lt;uint8&gt;&gt; RepNotifyMetaData;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>在每一次进行同步时，变化的属性会先发送给RepChangeList的缓冲队列上，然后这次需要同步的属性会拷贝到SendRepState的队列上完成属性发送，区别是前者会一直保存一个64数量大小的历史记录，而SendRepState只会保存这次需要同步的变化记录，具体的说是还没被Ack的记录，而且大小限制也只有32.</p>
+<h2 id="网络同步优化策略"><a href="#网络同步优化策略" class="headerlink" title="网络同步优化策略"></a>网络同步优化策略</h2><p>常用的开到用户端的有，FastArray、CustomDelta、PushModel</p>
+<h3 id="CustomDelta"><a href="#CustomDelta" class="headerlink" title="CustomDelta"></a>CustomDelta</h3><p>比如TMap，复杂的状态机等属性结构没办法通过diff的方式来进行复制，虚幻官方也并不支持，所有可以通过自定义的方式自己进行管理增量状态。</p>
+<p>可以参考NetSerialization.h，注释里有接口例子。</p>
+<p>用法：</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">USTRUCT</span>()</span><br><span class="line"><span class="keyword">struct</span> <span class="title class_">S</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="function"><span class="type">bool</span> <span class="title">NetSerialize</span><span class="params">(FArchive&amp; Ar, <span class="keyword">class</span> UPackageMap* Map, <span class="type">bool</span>&amp; bOutSuccess)</span></span></span><br><span class="line"><span class="function">    </span>&#123;</span><br><span class="line">        <span class="comment">// Your code here!</span></span><br><span class="line">        <span class="keyword">return</span> <span class="literal">true</span>;</span><br><span class="line">    &#125;</span><br><span class="line">    </span><br><span class="line">    <span class="function"><span class="type">bool</span> <span class="title">NetDeltaSerialize</span><span class="params">(FNetDeltaSerializeInfo &amp; DeltaParms)</span></span></span><br><span class="line"><span class="function">    </span>&#123;</span><br><span class="line">        <span class="comment">// Your code here!</span></span><br><span class="line">        <span class="keyword">return</span> <span class="literal">true</span>;</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">template</span>&lt;&gt;</span><br><span class="line"><span class="keyword">struct</span> <span class="title class_">TStructOpsTypeTraits</span>&lt;S&gt; : <span class="keyword">public</span> TStructOpsTypeTraitsBase2&lt;S&gt;</span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">enum</span></span><br><span class="line">    &#123;</span><br><span class="line">        WithNetSerializer = <span class="literal">true</span>,</span><br><span class="line">        WithNetDeltaSerializer = <span class="literal">true</span>,</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>这里是否进行Delta增量是一个可选项，实际使用的时候并不是两个都要写。</p>
+<p>enum中的值（class.h）初始化为false，这里特化将WithNetSerializer或者WithNetDeltaSerializer赋为正值，在编译器通过UHT为CppStructOps生成了一个TTraits::WithNetSerializer(TTraits::WithNetDeltaSerializer)的值，在编译期确定。</p>
+<p>这个写法的作用期在UStruct的序列化的过程中：</p>
+<p><img src="/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/image-1.png" alt="image\.png"></p>
+<p>CppStructOps是一个描述类，HasNetDeltaSerializer就是在找是否有WithNetDeltaSerializer，就这样标记上了STRUCT_NetDeltaSerializeNative。</p>
+<p>在上面属性序列化的流程中：</p>
+<p><img src="/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/image-3.png" alt="image\.png"></p>
+<p>如果发现标记了SRTUCT_NetDeltaSerializeNative，则只会添加顶层CMD，不会展开子属性，所以不会参与Changelist生成。</p>
+<p>回到一开始的目的，自定义序列化本质就是自己规定哪些是否序列化，什么情况下序列化，以此决定最终是否参与同步。</p>
+<p>最简单的方式就是使用&lt;&lt;语法糖。</p>
+<p><img src="/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/image-6.png" alt="image\.png"></p>
+<p>需要同步的属性直接往里头扣就行。因为高度自定义，所以可以在这个地方做一些“手脚”，加点条件之类。</p>
+<h3 id="FastArray"><a href="#FastArray" class="headerlink" title="FastArray"></a>FastArray</h3><p>实现基于CustomDelta。需要选择<code>WithNetDeltaSerializer = true</code></p>
+<p>使用方法：</p>
+<ul>
+<li><p>用一个继承FFastArraySerializer的结构体，public声明一个TArray，元素为一个继承FFastArraySerializerItem的结构体。</p>
+</li>
+<li><p>包裹TArray的结构体必须有一个NetDeltaSerializer函数，可以返回FastArray的序列化接口FFastArraySerializer::FastArrayDeltaSerialize。</p>
+</li>
+<li><p>TArray和FastTArray，都需要用UPROPERTY包裹。</p>
+</li>
+</ul>
+<p>由于实现的了CustomDelta，所以在进行序列化时不会产生LayoutCmd，也就是不会参与属性比较，而是自己维护脏标记。</p>
+<p>原理：</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">USTRUCT</span>()</span><br><span class="line"><span class="keyword">struct</span> <span class="title class_">FFastArraySerializer</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="comment">/** Maps Element ReplicationID to Array Index.*/</span></span><br><span class="line">    TMap&lt;int32, int32&gt; ItemMap;</span><br><span class="line"></span><br><span class="line">    <span class="comment">/** Counter used to assign IDs to new elements. */</span></span><br><span class="line">    <span class="built_in">UPROPERTY</span>(NotReplicated, Transient)</span><br><span class="line">    int32 IDCounter;</span><br><span class="line"></span><br><span class="line">    <span class="comment">/** Counter used to track array replication. */</span></span><br><span class="line">    <span class="built_in">UPROPERTY</span>(NotReplicated)</span><br><span class="line">    int32 ArrayReplicationKey;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">struct</span> <span class="title class_">FFastArraySerializerItem</span></span><br><span class="line">&#123;</span><br><span class="line">    int32 ReplicationID;                    <span class="comment">// 元素的唯一身份标识（永不变）</span></span><br><span class="line">    int32 ReplicationKey;                   <span class="comment">// 元素的版本号（每次修改递增）</span></span><br><span class="line">    int32 MostRecentArrayReplicationKey;    <span class="comment">// 该元素最后一次被包含在发送中的数组版本</span></span><br><span class="line">&#125;;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 每个连接的 delta 状态（INetDeltaBaseState 的子类）</span></span><br><span class="line"><span class="keyword">struct</span> <span class="title class_">FNetFastTArrayBaseState</span></span><br><span class="line">&#123;</span><br><span class="line">    TMap&lt;int32, int32&gt; IDToCLMap;    <span class="comment">// ReplicationID → 上次发送时的 ReplicationKey</span></span><br><span class="line">    int32 ArrayReplicationKey;       <span class="comment">// 上次发送时的数组版本号</span></span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><p>IDToCLMap记录TArray中每个元素的版本号。</p>
+</li>
+<li><p>FNetFastTArrayBaseState中的ArrayReplicationKey和FastArray中的ArrayReplicationKey做比对，如果相同说明没有变化，因为这个在有任何变化的情况下是递增的。</p>
+</li>
+<li><p>在比对时，只需要比对FFastArraySerializerItem中ReplicationID对应的ReplicationKey就行，这两个值标识真正的属性元素，但是不关心元素值本身，只有key代表是否变化。这些内容存在FNetFastTArrayBaseState的表Map中，接收端如果发现少了一个，说明删除了元素，反之亦然。</p>
+</li>
+</ul>
+<h3 id="PushModel"><a href="#PushModel" class="headerlink" title="PushModel"></a>PushModel</h3><p>这篇文章将的所有内容都重点集中在虚幻引擎是如何进行带宽优化的，比如ShadowBuffer只发送变化的值节省带宽，但是将属性从CPU的层面上进行对比也是很耗的，所以就有了PushModel进行最终优化。</p>
+<p><img src="/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/image-5.png" alt="image\.png"></p>
+<p>发生在RepLayout属性对比CompareParentProperties的时候。条件是如果是PushModel，则只比对有脏标记的属性。</p>
+<p><img src="/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/image-2.png" alt="image\.png"></p>
+<p>结束后还有清除标记的流程，所以脏标记都是<strong>一次性</strong>的。</p>
+<p>使用方法：</p>
+<p><img src="/images/posts/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/image-4.png" alt="image\.png"></p>
+<p>1.环境配置（略）。</p>
+<p>2.实现GetLifetimeReplicatedProps函数，赋值bIsPushBased，然后用宏标记需要PushModel的参数。</p>
+<blockquote>
+<p>DOREPLIFETIME_WITH_PARAMS_FAST或者DOREPLIFETIME_WITH_PARAMS</p>
+<p>DOREPLIFETIME_WITH_PARAMS_FAST跳过了安全性检查，依据是属性是否被Replicated标记。</p>
+</blockquote>
+<p>3.在需要的时候使用MARK_PROPERTY_DIRTY或者MARK_PROPERTY_DIRTY_FROM_NAME进行置脏。</p>
+
+    </div>
+
+    
+    
+    
+
+      <footer class="post-footer">
+
+        
+
+
+        
+    <div class="post-nav">
+      <div class="post-nav-item">
+    <a href="/2025/11/23/GAS%E6%8F%92%E4%BB%B6%E5%9F%BA%E6%9C%AC%E6%A6%82%E5%BF%B5/" rel="prev" title="GAS插件基本概念">
+      <i class="fa fa-chevron-left"></i> GAS插件基本概念
+    </a></div>
+      <div class="post-nav-item"></div>
+    </div>
+      </footer>
+    
+  </article>
+  
+  
+  
+
+
+
+          </div>
+          
+    <div class="comments" id="gitalk-container"></div>
+
+<script>
+  window.addEventListener('tabs:register', () => {
+    let { activeClass } = CONFIG.comments;
+    if (CONFIG.comments.storage) {
+      activeClass = localStorage.getItem('comments_active') || activeClass;
+    }
+    if (activeClass) {
+      let activeTab = document.querySelector(`a[href="#comment-${activeClass}"]`);
+      if (activeTab) {
+        activeTab.click();
+      }
+    }
+  });
+  if (CONFIG.comments.storage) {
+    window.addEventListener('tabs:click', event => {
+      if (!event.target.matches('.tabs-comment .tab-content .tab-pane')) return;
+      let commentClass = event.target.classList[1];
+      localStorage.setItem('comments_active', commentClass);
+    });
+  }
+</script>
+
+        </div>
+          
+  
+  <div class="toggle sidebar-toggle">
+    <span class="toggle-line toggle-line-first"></span>
+    <span class="toggle-line toggle-line-middle"></span>
+    <span class="toggle-line toggle-line-last"></span>
+  </div>
+
+  <aside class="sidebar">
+    <div class="sidebar-inner">
+
+      <ul class="sidebar-nav motion-element">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <!--noindex-->
+      <div class="post-toc-wrap sidebar-panel">
+          <div class="post-toc motion-element"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#FObjectReplicator%E3%80%81ActorChannel%E4%B8%8ENetGUID%E4%B9%8B%E9%97%B4%E7%9A%84%E5%85%B3%E7%B3%BB"><span class="nav-number">1.</span> <span class="nav-text">FObjectReplicator、ActorChannel与NetGUID之间的关系</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#FObjectReplicator"><span class="nav-number">1.1.</span> <span class="nav-text">FObjectReplicator</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#RepLayout"><span class="nav-number">1.1.1.</span> <span class="nav-text">RepLayout</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#FReplicationChangelistMgr"><span class="nav-number">1.1.2.</span> <span class="nav-text">FReplicationChangelistMgr</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#FRepChangelistState"><span class="nav-number">1.1.3.</span> <span class="nav-text">FRepChangelistState</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#FRepState"><span class="nav-number">1.1.4.</span> <span class="nav-text">FRepState</span></a></li></ol></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%BD%91%E7%BB%9C%E5%90%8C%E6%AD%A5%E4%BC%98%E5%8C%96%E7%AD%96%E7%95%A5"><span class="nav-number">2.</span> <span class="nav-text">网络同步优化策略</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#CustomDelta"><span class="nav-number">2.1.</span> <span class="nav-text">CustomDelta</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#FastArray"><span class="nav-number">2.2.</span> <span class="nav-text">FastArray</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#PushModel"><span class="nav-number">2.3.</span> <span class="nav-text">PushModel</span></a></li></ol></li></ol></div>
+      </div>
+      <!--/noindex-->
+
+      <div class="site-overview-wrap sidebar-panel">
+        <div class="site-author motion-element" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="九日"
+      src="/images/3333.jpg">
+  <p class="site-author-name" itemprop="name">九日</p>
+  <div class="site-description" itemprop="description">饥冻虽切，违己交病</div>
+</div>
+<div class="site-state-wrap motion-element">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+          <a href="/archives/">
+        
+          <span class="site-state-item-count">88</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+            <a href="/categories/">
+          
+        <span class="site-state-item-count">14</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+        <span class="site-state-item-count">1</span>
+        <span class="site-state-item-name">标签</span>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author motion-element">
+      <span class="links-of-author-item">
+        <a href="https://github.com/mikasa1x" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;mikasa1x" rel="noopener" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+  </div>
+
+
+
+  <div class="links-of-recent-posts motion-element">
+    <div class="links-of-recent-posts-title">
+      <i class="fa fa-history fa-fw"></i>
+      最近文章
+    </div>
+    <ul class="links-of-recent-posts-list">
+        <li class="links-of-recent-posts-item">
+          <a href="/2026/12/10/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/" title="2026&#x2F;12&#x2F;10&#x2F;UE网络序列化相关底层摸索&#x2F;">UE网络序列化相关底层摸索</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/23/GAS%E6%8F%92%E4%BB%B6%E5%9F%BA%E6%9C%AC%E6%A6%82%E5%BF%B5/" title="2025&#x2F;11&#x2F;23&#x2F;GAS插件基本概念&#x2F;">GAS插件基本概念</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/17/UE%E7%BD%91%E7%BB%9C%E5%90%8C%E6%AD%A5%E6%A8%A1%E5%9D%97/" title="2025&#x2F;11&#x2F;17&#x2F;UE网络同步模块&#x2F;">UE网络同步模块</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/16/Puerts%E8%84%9A%E6%9C%AC%E6%8F%92%E4%BB%B6/" title="2025&#x2F;11&#x2F;16&#x2F;Puerts脚本插件&#x2F;">UE_Puerts脚本插件</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/15/SlateApplication%E8%BE%93%E5%85%A5%E7%AE%A1%E7%90%86%E4%B8%8ESlate%E6%8E%A7%E4%BB%B6%E8%BF%90%E8%A1%8C%E5%8E%9F%E7%90%86/" title="2025&#x2F;11&#x2F;15&#x2F;SlateApplication输入管理与Slate控件运行原理&#x2F;">SlateApplication输入管理与Slate控件运行原理</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/12/UE%E6%99%BA%E8%83%BD%E6%8C%87%E9%92%88%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/" title="2025&#x2F;11&#x2F;12&#x2F;UE智能指针源码阅读&#x2F;">UE智能指针源码阅读</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/11/UE%E5%A4%9A%E7%BA%BF%E7%A8%8B%E4%B8%8Ewindows%E5%A4%9A%E7%BA%BF%E7%A8%8B%E8%BE%93%E5%85%A5/" title="2025&#x2F;11&#x2F;11&#x2F;UE多线程与windows多线程输入&#x2F;">UE多线程与windows多线程输入</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/03/11/C-11%E7%9F%A5%E8%AF%86%E7%82%B9/" title="2025&#x2F;03&#x2F;11&#x2F;C-11知识点&#x2F;">C++11知识点</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/01/05/UEGC%E8%AF%A6%E8%A7%A3/" title="2025&#x2F;01&#x2F;05&#x2F;UEGC详解&#x2F;">UEGC详解</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2024/12/16/%E4%BA%8C%E7%BB%B4%E7%9F%A9%E5%BD%A2%E8%A3%85%E7%AE%B1%E7%AE%97%E6%B3%95/" title="2024&#x2F;12&#x2F;16&#x2F;二维矩形装箱算法&#x2F;">二维矩形装箱算法</a>
+        </li>
+    </ul>
+  </div>
+
+      </div>
+
+    </div>
+  </aside>
+  <div id="sidebar-dimmer"></div>
+
+
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        
+
+        
+
+<div class="copyright">
+  
+  &copy; 
+  <span itemprop="copyrightYear">2026</span>
+  <span class="with-love">
+    <i class="fa fa-heart"></i>
+  </span>
+  <span class="author" itemprop="copyrightHolder">九日</span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" class="theme-link" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.org/" class="theme-link" rel="noopener" target="_blank">NexT.Gemini</a> 强力驱动
+  </div>
+
+        
+
+
+
+
+
+
+
+
+      </div>
+    </footer>
+  </div>
+
+  
+  <script src="/lib/anime.min.js"></script>
+  <script src="/lib/velocity/velocity.min.js"></script>
+  <script src="/lib/velocity/velocity.ui.min.js"></script>
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/motion.js"></script>
+
+
+<script src="/js/schemes/pisces.js"></script>
+
+
+<script src="/js/next-boot.js"></script>
+
+
+
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+
+  
+
+<link rel="stylesheet" href="//cdn.jsdelivr.net/npm/gitalk@1/dist/gitalk.min.css">
+
+<script>
+NexT.utils.loadComments(document.querySelector('#gitalk-container'), () => {
+  NexT.utils.getScript('//cdn.jsdelivr.net/npm/gitalk@1/dist/gitalk.min.js', () => {
+    var gitalk = new Gitalk({
+      clientID    : '9c0b290d84f2366fb16f',
+      clientSecret: '144de4df5142a698e6252476ca667f41c64af669',
+      repo        : 'blog-comment',
+      owner       : 'mikasa1x',
+      admin       : ['mikasa1x'],
+      id          : '0ef62df36c04eadd3f19a9f5c0e615d4',
+        language: '',
+      distractionFreeMode: true
+    });
+    gitalk.render('gitalk-container');
+  }, window.Gitalk);
+});
+</script>
+
+</body>
+</html>
