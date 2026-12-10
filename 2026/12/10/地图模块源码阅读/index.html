@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2">
+<meta name="theme-color" content="#222">
+<meta name="generator" content="Hexo 6.3.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+<link rel="stylesheet" href="/lib/font-awesome/css/all.min.css">
+
+<script id="hexo-configurations">
+    var NexT = window.NexT || {};
+    var CONFIG = {"hostname":"example.com","root":"/","scheme":"Gemini","version":"7.8.0","exturl":false,"sidebar":{"position":"left","display":"post","padding":18,"offset":12,"onmobile":false},"copycode":{"enable":false,"show_result":false,"style":null},"back2top":{"enable":true,"sidebar":false,"scrollpercent":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"fancybox":false,"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":"gitalk","storage":true,"lazyload":false,"nav":null,"activeClass":"gitalk"},"algolia":{"hits":{"per_page":10},"labels":{"input_placeholder":"Search for Posts","hits_empty":"We didn't find any results for the search: ${query}","hits_stats":"${hits} results found in ${time} ms"}},"localsearch":{"enable":false,"trigger":"auto","top_n_per_article":1,"unescape":false,"preload":false},"motion":{"enable":true,"async":false,"transition":{"post_block":"fadeIn","post_header":"slideDownIn","post_body":"slideDownIn","coll_header":"slideLeftIn","sidebar":"slideUpIn"}},"path":"search.json"};
+  </script>
+
+  <meta name="description" content="关键坐标接口解释World2ScreenNormal ——输入世界的实际引擎坐标XY，输出地图上的坐标XY 12345678910_MapMan.World2ScreenNormal &#x3D; function(self, Location)    self.OriginLoc:Modify(self.WorldOrigin - self.RealMapSize&#x2F; 2)    local XLerp">
+<meta property="og:type" content="article">
+<meta property="og:title" content="地图模块源码阅读">
+<meta property="og:url" content="http://example.com/2026/12/10/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/index.html">
+<meta property="og:site_name" content="Coding中。。。">
+<meta property="og:description" content="关键坐标接口解释World2ScreenNormal ——输入世界的实际引擎坐标XY，输出地图上的坐标XY 12345678910_MapMan.World2ScreenNormal &#x3D; function(self, Location)    self.OriginLoc:Modify(self.WorldOrigin - self.RealMapSize&#x2F; 2)    local XLerp">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-1.png">
+<meta property="og:image" content="http://example.com/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-5.png">
+<meta property="og:image" content="http://example.com/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image.png">
+<meta property="og:image" content="http://example.com/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-3.png">
+<meta property="og:image" content="http://example.com/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-4.png">
+<meta property="og:image" content="http://example.com/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-2.png">
+<meta property="article:published_time" content="2026-12-10T13:34:22.000Z">
+<meta property="article:modified_time" content="2026-12-10T13:35:06.925Z">
+<meta property="article:author" content="九日">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-1.png">
+
+<link rel="canonical" href="http://example.com/2026/12/10/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/">
+
+
+<script id="page-configurations">
+  // https://hexo.io/docs/variables.html
+  CONFIG.page = {
+    sidebar: "",
+    isHome : false,
+    isPost : true,
+    lang   : 'zh-CN'
+  };
+</script>
+
+  <title>地图模块源码阅读 | Coding中。。。</title>
+  
+
+
+
+
+
+
+  <noscript>
+  <style>
+  .use-motion .brand,
+  .use-motion .menu-item,
+  .sidebar-inner,
+  .use-motion .post-block,
+  .use-motion .pagination,
+  .use-motion .comments,
+  .use-motion .post-header,
+  .use-motion .post-body,
+  .use-motion .collection-header { opacity: initial; }
+
+  .use-motion .site-title,
+  .use-motion .site-subtitle {
+    opacity: initial;
+    top: initial;
+  }
+
+  .use-motion .logo-line-before i { left: initial; }
+  .use-motion .logo-line-after i { right: initial; }
+  </style>
+</noscript>
+
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage">
+  <div class="container use-motion">
+    <div class="headband"></div>
+
+    <header class="header" itemscope itemtype="http://schema.org/WPHeader">
+      <div class="header-inner"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏">
+      <span class="toggle-line toggle-line-first"></span>
+      <span class="toggle-line toggle-line-middle"></span>
+      <span class="toggle-line toggle-line-last"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <span class="logo-line-before"><i></i></span>
+      <h1 class="site-title">Coding中。。。</h1>
+      <span class="logo-line-after"><i></i></span>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger">
+    </div>
+  </div>
+</div>
+
+
+
+
+<nav class="site-nav">
+  <ul id="menu" class="main-menu menu">
+        <li class="menu-item menu-item-home">
+
+    <a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a>
+
+  </li>
+        <li class="menu-item menu-item-about">
+
+    <a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a>
+
+  </li>
+        <li class="menu-item menu-item-categories">
+
+    <a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a>
+
+  </li>
+        <li class="menu-item menu-item-archives">
+
+    <a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a>
+
+  </li>
+        <li class="menu-item menu-item-links">
+
+    <a href="/links/" rel="section"><i class="fa fa-link fa-fw"></i>Links</a>
+
+  </li>
+  </ul>
+</nav>
+
+
+
+
+</div>
+    </header>
+
+    
+  <div class="back-to-top">
+    <i class="fa fa-arrow-up"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+
+
+    <main class="main">
+      <div class="main-inner">
+        <div class="content-wrap">
+          
+
+          <div class="content post posts-expand">
+            
+
+    
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/10/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/3333.jpg">
+      <meta itemprop="name" content="九日">
+      <meta itemprop="description" content="饥冻虽切，违己交病">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Coding中。。。">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          地图模块源码阅读
+        </h1>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">发表于</span>
+              
+
+              <time title="创建时间：2026-12-10 21:34:22 / 修改时间：21:35:06" itemprop="dateCreated datePublished" datetime="2026-12-10T21:34:22+08:00">2026-12-10</time>
+            </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分类于</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/ProjectX/" itemprop="url" rel="index"><span itemprop="name">ProjectX</span></a>
+                </span>
+            </span>
+
+          <br>
+            <span class="post-meta-item" title="本文字数">
+              <span class="post-meta-item-icon">
+                <i class="far fa-file-word"></i>
+              </span>
+                <span class="post-meta-item-text">本文字数：</span>
+              <span>2.2k</span>
+            </span>
+            <span class="post-meta-item" title="阅读时长">
+              <span class="post-meta-item-icon">
+                <i class="far fa-clock"></i>
+              </span>
+                <span class="post-meta-item-text">阅读时长 &asymp;</span>
+              <span>2 分钟</span>
+            </span>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+        <span id="more"></span>
+
+<h2 id="关键坐标接口解释"><a href="#关键坐标接口解释" class="headerlink" title="关键坐标接口解释"></a>关键坐标接口解释</h2><p><strong>World2ScreenNormal</strong> ——输入世界的实际引擎坐标XY，输出地图上的坐标XY</p>
+<figure class="highlight lua"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">_MapMan.World2ScreenNormal = <span class="function"><span class="keyword">function</span><span class="params">(self, Location)</span></span></span><br><span class="line">    <span class="built_in">self</span>.OriginLoc:Modify(<span class="built_in">self</span>.WorldOrigin - <span class="built_in">self</span>.RealMapSize/ <span class="number">2</span>)</span><br><span class="line">    <span class="keyword">local</span> XLerp = ((Location.X <span class="keyword">or</span> <span class="number">0</span>) - <span class="built_in">self</span>.OriginLoc.X) / <span class="built_in">self</span>.RealMapSize.X</span><br><span class="line">    <span class="keyword">local</span> YLerp = ((Location.Y <span class="keyword">or</span> <span class="number">0</span>) - <span class="built_in">self</span>.OriginLoc.Y) / <span class="built_in">self</span>.RealMapSize.Y</span><br><span class="line">    <span class="keyword">return</span> FVector2D(XLerp * <span class="built_in">self</span>.MapSize.X, YLerp * <span class="built_in">self</span>.MapSize.Y)</span><br><span class="line"><span class="keyword">end</span></span><br><span class="line"></span><br><span class="line"><span class="comment">-- WorldOrigin是设定的世界中心的坐标位置，一般都是(0,0),RealMapSize是本世界实际大小</span></span><br><span class="line"><span class="comment">-- 内容就是获取到世界左上角坐标，然后和当前坐标做一下插值，换算成设定的MapSize按UI地图比例的坐标</span></span><br><span class="line"><span class="comment">-- MapSize就是设定的地图UI的大小，就是一整张地图不缩放完整铺开在UMG中的那个size，所以这里算出来的就是UMG里的XY值</span></span><br></pre></td></tr></table></figure>
+
+<blockquote>
+<p>输出的坐标是以UI左上角为原点的，和UMG一致</p>
+</blockquote>
+<p><strong>UpdateOneMarkPosition</strong>  ——更新标记位置</p>
+<figure class="highlight lua"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">_MapMan.UpdateOneMarkPosition = <span class="function"><span class="keyword">function</span><span class="params">(self, Widget, Position, bNoNeedRefreshName, bNeedCheckValid)</span></span></span><br><span class="line">    ...</span><br><span class="line">    <span class="keyword">local</span> scalevalue = _MapMan.GetRealScale(<span class="built_in">self</span>)</span><br><span class="line">    _CacheFVector2D.X = Position.X * scalevalue <span class="comment">--+ self.m_CacheXOffset-- + self.m_MapMarkContainerPosOffsetX</span></span><br><span class="line">    _CacheFVector2D.Y = Position.Y * scalevalue <span class="comment">--+ self.m_CacheYOffset-- + self.m_MapMarkContainerPosOffsetY</span></span><br><span class="line">    Widget:SetRenderTranslation(_CacheFVector2D)</span><br><span class="line">    Widget:UpdateScale(scalevalue)</span><br><span class="line">    ...</span><br><span class="line"><span class="keyword">end</span></span><br></pre></td></tr></table></figure>
+
+<p>地图图标在缩放时的大小是不需要变化的，这里的处理是正常布局缩放跟随底图缩放，但是利用SetRenderTranslation来直接控制渲染缩放，可以避免缩放是的多次布局，节省性能。</p>
+<p><strong>RecordFirstMarkPosition</strong> &#x2F; <strong>RecordMark</strong>  ——统一创建图标入口</p>
+<blockquote>
+<p>真正的源码打错了是RecordFirstMarkPositon</p>
+<p>ProjectLocToMap就是套皮的RecordFirstMarkPosition，不用额外调用World2ScreenNormal计算。</p>
+</blockquote>
+<p>两个函数最终的调用都是CreakMark，将要创建的图标信息统一存入创建队列中。</p>
+<p>区别是前者是旧版的创建图标，一般静态图标创建就用了，后者会考虑到由于分帧刷新带来的隐患，因为动态业务环境下这些创建图标不是幂等的，可能多次触发，快速重复开关M图等，导致图标还在创建队列内又多次触发创建了，所以RecordMark内会额外添加一个“正在创建”的缓存记录，如果命中了就不创建了。</p>
+<h2 id="关键功能分析"><a href="#关键功能分析" class="headerlink" title="关键功能分析"></a>关键功能分析</h2><h3 id="图标创建"><a href="#图标创建" class="headerlink" title="图标创建"></a>图标创建</h3><p>无论是动态还是静态的图标，最终都要进CreakMark，CreakMark本质是为创建队列加新东西，支持插队。</p>
+<p>静态——_MapMan.CreateStaticInfoMark</p>
+<p>动态——_MapMan.CreateOrClearDynamicMark</p>
+<p>刷新（Tick）——_MapMan.TickHandler</p>
+<h4 id="数据统计"><a href="#数据统计" class="headerlink" title="数据统计"></a>数据统计</h4><p>1.静态配表</p>
+<p><img src="/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-1.png" alt="image\.png"></p>
+<p>CreateStaticInfoMark，地图打开时刷新。</p>
+<p>2.Tick自主刷新</p>
+<p><img src="/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-5.png" alt="image\.png"></p>
+<p>由TickHandler管理，每帧更新例子是世界boss，刷新逻辑自己管理，需要传入id去重。</p>
+<p>3.RPC拉——回包事件驱动刷新</p>
+<p>以设施图标为例，由地图Lua转发</p>
+<p><img src="/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image.png" alt="image\.png"></p>
+<p><img src="/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-3.png" alt="image\.png"></p>
+<p>newDataMap就是同步过来，现存的需要刷新的数据，而这些数据有可能已经存在图标了，也有可能有些多余的图标，所以这里相当于图标数据本身存了这个建筑物的EntityId，然后图标系统这个这个来去重或者查漏补缺。</p>
+<p>（我当时做情报任务的时候还不是很熟悉地图系统，其实情报任务应该是事件驱动刷新的，但是被我写进了普通的动态图标，只会随地图打开关闭刷新）</p>
+<h4 id="分帧与对象池"><a href="#分帧与对象池" class="headerlink" title="*分帧与对象池"></a>*分帧与对象池</h4><p><img src="/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-4.png" alt="image\.png"></p>
+<blockquote>
+<p>详情见XClosureQueue.lua</p>
+</blockquote>
+<h3 id="拖动与缩放"><a href="#拖动与缩放" class="headerlink" title="拖动与缩放"></a>拖动与缩放</h3><h3 id="鼠标点击交互"><a href="#鼠标点击交互" class="headerlink" title="鼠标点击交互"></a>鼠标点击交互</h3><p>玩家对于地图本身的鼠标交互分为两种，一个是点击地图上的图标，然后图标会弹出详情框，或者选中某据点，地图左侧页签会显示相关信息；另一种就是点击地图空白部分，会进行更自由的点位标记。</p>
+<p><strong>图标点击</strong> </p>
+<p>地图上互动图标自管理点击事件，由原生UMG控件监听。</p>
+<p><img src="/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-2.png" alt="image\.png"></p>
+<p>事件来源就是这个Click的监听事件，实现上比较原始，好处是Slate的命中测试会考虑UpdateScale，由于地图缩放的存在，图标自身也会调整RenderTransform，所以这一点刚好适配。</p>
+<p>【【CB13】【情报任务】地图上情报任务图标不太容易选中，需要优化下触发范围】</p>
+<p><strong>点击空白处打点</strong> </p>
+<h2 id="小地图"><a href="#小地图" class="headerlink" title="小地图"></a>小地图</h2>
+    </div>
+
+    
+    
+    
+
+      <footer class="post-footer">
+
+        
+
+
+        
+    <div class="post-nav">
+      <div class="post-nav-item">
+    <a href="/2026/12/10/%E6%83%85%E6%8A%A5%E4%BB%BB%E5%8A%A1%E6%80%BB%E7%BB%93/" rel="prev" title="情报任务总结">
+      <i class="fa fa-chevron-left"></i> 情报任务总结
+    </a></div>
+      <div class="post-nav-item"></div>
+    </div>
+      </footer>
+    
+  </article>
+  
+  
+  
+
+
+
+          </div>
+          
+    <div class="comments" id="gitalk-container"></div>
+
+<script>
+  window.addEventListener('tabs:register', () => {
+    let { activeClass } = CONFIG.comments;
+    if (CONFIG.comments.storage) {
+      activeClass = localStorage.getItem('comments_active') || activeClass;
+    }
+    if (activeClass) {
+      let activeTab = document.querySelector(`a[href="#comment-${activeClass}"]`);
+      if (activeTab) {
+        activeTab.click();
+      }
+    }
+  });
+  if (CONFIG.comments.storage) {
+    window.addEventListener('tabs:click', event => {
+      if (!event.target.matches('.tabs-comment .tab-content .tab-pane')) return;
+      let commentClass = event.target.classList[1];
+      localStorage.setItem('comments_active', commentClass);
+    });
+  }
+</script>
+
+        </div>
+          
+  
+  <div class="toggle sidebar-toggle">
+    <span class="toggle-line toggle-line-first"></span>
+    <span class="toggle-line toggle-line-middle"></span>
+    <span class="toggle-line toggle-line-last"></span>
+  </div>
+
+  <aside class="sidebar">
+    <div class="sidebar-inner">
+
+      <ul class="sidebar-nav motion-element">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <!--noindex-->
+      <div class="post-toc-wrap sidebar-panel">
+          <div class="post-toc motion-element"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%B3%E9%94%AE%E5%9D%90%E6%A0%87%E6%8E%A5%E5%8F%A3%E8%A7%A3%E9%87%8A"><span class="nav-number">1.</span> <span class="nav-text">关键坐标接口解释</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%B3%E9%94%AE%E5%8A%9F%E8%83%BD%E5%88%86%E6%9E%90"><span class="nav-number">2.</span> <span class="nav-text">关键功能分析</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%9B%BE%E6%A0%87%E5%88%9B%E5%BB%BA"><span class="nav-number">2.1.</span> <span class="nav-text">图标创建</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#%E6%95%B0%E6%8D%AE%E7%BB%9F%E8%AE%A1"><span class="nav-number">2.1.1.</span> <span class="nav-text">数据统计</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#%E5%88%86%E5%B8%A7%E4%B8%8E%E5%AF%B9%E8%B1%A1%E6%B1%A0"><span class="nav-number">2.1.2.</span> <span class="nav-text">*分帧与对象池</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%8B%96%E5%8A%A8%E4%B8%8E%E7%BC%A9%E6%94%BE"><span class="nav-number">2.2.</span> <span class="nav-text">拖动与缩放</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%BC%A0%E6%A0%87%E7%82%B9%E5%87%BB%E4%BA%A4%E4%BA%92"><span class="nav-number">2.3.</span> <span class="nav-text">鼠标点击交互</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%B0%8F%E5%9C%B0%E5%9B%BE"><span class="nav-number">3.</span> <span class="nav-text">小地图</span></a></li></ol></div>
+      </div>
+      <!--/noindex-->
+
+      <div class="site-overview-wrap sidebar-panel">
+        <div class="site-author motion-element" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="九日"
+      src="/images/3333.jpg">
+  <p class="site-author-name" itemprop="name">九日</p>
+  <div class="site-description" itemprop="description">饥冻虽切，违己交病</div>
+</div>
+<div class="site-state-wrap motion-element">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+          <a href="/archives/">
+        
+          <span class="site-state-item-count">91</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+            <a href="/categories/">
+          
+        <span class="site-state-item-count">15</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+        <span class="site-state-item-count">1</span>
+        <span class="site-state-item-name">标签</span>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author motion-element">
+      <span class="links-of-author-item">
+        <a href="https://github.com/mikasa1x" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;mikasa1x" rel="noopener" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+  </div>
+
+
+
+  <div class="links-of-recent-posts motion-element">
+    <div class="links-of-recent-posts-title">
+      <i class="fa fa-history fa-fw"></i>
+      最近文章
+    </div>
+    <ul class="links-of-recent-posts-list">
+        <li class="links-of-recent-posts-item">
+          <a href="/2026/12/10/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/" title="2026&#x2F;12&#x2F;10&#x2F;地图模块源码阅读&#x2F;">地图模块源码阅读</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2026/12/10/%E6%83%85%E6%8A%A5%E4%BB%BB%E5%8A%A1%E6%80%BB%E7%BB%93/" title="2026&#x2F;12&#x2F;10&#x2F;情报任务总结&#x2F;">情报任务总结</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2026/12/10/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/" title="2026&#x2F;12&#x2F;10&#x2F;拾取功能&#x2F;">拾取功能</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2026/12/10/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/" title="2026&#x2F;12&#x2F;10&#x2F;UE网络序列化相关底层摸索&#x2F;">UE网络序列化相关底层摸索</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/23/GAS%E6%8F%92%E4%BB%B6%E5%9F%BA%E6%9C%AC%E6%A6%82%E5%BF%B5/" title="2025&#x2F;11&#x2F;23&#x2F;GAS插件基本概念&#x2F;">GAS插件基本概念</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/17/UE%E7%BD%91%E7%BB%9C%E5%90%8C%E6%AD%A5%E6%A8%A1%E5%9D%97/" title="2025&#x2F;11&#x2F;17&#x2F;UE网络同步模块&#x2F;">UE网络同步模块</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/16/Puerts%E8%84%9A%E6%9C%AC%E6%8F%92%E4%BB%B6/" title="2025&#x2F;11&#x2F;16&#x2F;Puerts脚本插件&#x2F;">UE_Puerts脚本插件</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/15/SlateApplication%E8%BE%93%E5%85%A5%E7%AE%A1%E7%90%86%E4%B8%8ESlate%E6%8E%A7%E4%BB%B6%E8%BF%90%E8%A1%8C%E5%8E%9F%E7%90%86/" title="2025&#x2F;11&#x2F;15&#x2F;SlateApplication输入管理与Slate控件运行原理&#x2F;">SlateApplication输入管理与Slate控件运行原理</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/12/UE%E6%99%BA%E8%83%BD%E6%8C%87%E9%92%88%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/" title="2025&#x2F;11&#x2F;12&#x2F;UE智能指针源码阅读&#x2F;">UE智能指针源码阅读</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2025/11/11/UE%E5%A4%9A%E7%BA%BF%E7%A8%8B%E4%B8%8Ewindows%E5%A4%9A%E7%BA%BF%E7%A8%8B%E8%BE%93%E5%85%A5/" title="2025&#x2F;11&#x2F;11&#x2F;UE多线程与windows多线程输入&#x2F;">UE多线程与windows多线程输入</a>
+        </li>
+    </ul>
+  </div>
+
+      </div>
+
+    </div>
+  </aside>
+  <div id="sidebar-dimmer"></div>
+
+
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        
+
+        
+
+<div class="copyright">
+  
+  &copy; 
+  <span itemprop="copyrightYear">2026</span>
+  <span class="with-love">
+    <i class="fa fa-heart"></i>
+  </span>
+  <span class="author" itemprop="copyrightHolder">九日</span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" class="theme-link" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.org/" class="theme-link" rel="noopener" target="_blank">NexT.Gemini</a> 强力驱动
+  </div>
+
+        
+
+
+
+
+
+
+
+
+      </div>
+    </footer>
+  </div>
+
+  
+  <script src="/lib/anime.min.js"></script>
+  <script src="/lib/velocity/velocity.min.js"></script>
+  <script src="/lib/velocity/velocity.ui.min.js"></script>
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/motion.js"></script>
+
+
+<script src="/js/schemes/pisces.js"></script>
+
+
+<script src="/js/next-boot.js"></script>
+
+
+
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+
+  
+
+<link rel="stylesheet" href="//cdn.jsdelivr.net/npm/gitalk@1/dist/gitalk.min.css">
+
+<script>
+NexT.utils.loadComments(document.querySelector('#gitalk-container'), () => {
+  NexT.utils.getScript('//cdn.jsdelivr.net/npm/gitalk@1/dist/gitalk.min.js', () => {
+    var gitalk = new Gitalk({
+      clientID    : '9c0b290d84f2366fb16f',
+      clientSecret: '144de4df5142a698e6252476ca667f41c64af669',
+      repo        : 'blog-comment',
+      owner       : 'mikasa1x',
+      admin       : ['mikasa1x'],
+      id          : 'eca1e5f90ba6d57ae0fc11810c06fb04',
+        language: '',
+      distractionFreeMode: true
+    });
+    gitalk.render('gitalk-container');
+  }, window.Gitalk);
+});
+</script>
+
+</body>
+</html>

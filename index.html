@@ -163,6 +163,397 @@
   
   
   <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/10/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/3333.jpg">
+      <meta itemprop="name" content="九日">
+      <meta itemprop="description" content="饥冻虽切，违己交病">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Coding中。。。">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          
+            <a href="/2026/12/10/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/" class="post-title-link" itemprop="url">地图模块源码阅读</a>
+        </h2>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">发表于</span>
+              
+
+              <time title="创建时间：2026-12-10 21:34:22 / 修改时间：21:35:06" itemprop="dateCreated datePublished" datetime="2026-12-10T21:34:22+08:00">2026-12-10</time>
+            </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分类于</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/ProjectX/" itemprop="url" rel="index"><span itemprop="name">ProjectX</span></a>
+                </span>
+            </span>
+
+          <br>
+            <span class="post-meta-item" title="本文字数">
+              <span class="post-meta-item-icon">
+                <i class="far fa-file-word"></i>
+              </span>
+                <span class="post-meta-item-text">本文字数：</span>
+              <span>2.2k</span>
+            </span>
+            <span class="post-meta-item" title="阅读时长">
+              <span class="post-meta-item-icon">
+                <i class="far fa-clock"></i>
+              </span>
+                <span class="post-meta-item-text">阅读时长 &asymp;</span>
+              <span>2 分钟</span>
+            </span>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+          <span id="more"></span>
+
+<h2 id="关键坐标接口解释"><a href="#关键坐标接口解释" class="headerlink" title="关键坐标接口解释"></a>关键坐标接口解释</h2><p><strong>World2ScreenNormal</strong> ——输入世界的实际引擎坐标XY，输出地图上的坐标XY</p>
+<figure class="highlight lua"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">_MapMan.World2ScreenNormal = <span class="function"><span class="keyword">function</span><span class="params">(self, Location)</span></span></span><br><span class="line">    <span class="built_in">self</span>.OriginLoc:Modify(<span class="built_in">self</span>.WorldOrigin - <span class="built_in">self</span>.RealMapSize/ <span class="number">2</span>)</span><br><span class="line">    <span class="keyword">local</span> XLerp = ((Location.X <span class="keyword">or</span> <span class="number">0</span>) - <span class="built_in">self</span>.OriginLoc.X) / <span class="built_in">self</span>.RealMapSize.X</span><br><span class="line">    <span class="keyword">local</span> YLerp = ((Location.Y <span class="keyword">or</span> <span class="number">0</span>) - <span class="built_in">self</span>.OriginLoc.Y) / <span class="built_in">self</span>.RealMapSize.Y</span><br><span class="line">    <span class="keyword">return</span> FVector2D(XLerp * <span class="built_in">self</span>.MapSize.X, YLerp * <span class="built_in">self</span>.MapSize.Y)</span><br><span class="line"><span class="keyword">end</span></span><br><span class="line"></span><br><span class="line"><span class="comment">-- WorldOrigin是设定的世界中心的坐标位置，一般都是(0,0),RealMapSize是本世界实际大小</span></span><br><span class="line"><span class="comment">-- 内容就是获取到世界左上角坐标，然后和当前坐标做一下插值，换算成设定的MapSize按UI地图比例的坐标</span></span><br><span class="line"><span class="comment">-- MapSize就是设定的地图UI的大小，就是一整张地图不缩放完整铺开在UMG中的那个size，所以这里算出来的就是UMG里的XY值</span></span><br></pre></td></tr></table></figure>
+
+<blockquote>
+<p>输出的坐标是以UI左上角为原点的，和UMG一致</p>
+</blockquote>
+<p><strong>UpdateOneMarkPosition</strong>  ——更新标记位置</p>
+<figure class="highlight lua"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">_MapMan.UpdateOneMarkPosition = <span class="function"><span class="keyword">function</span><span class="params">(self, Widget, Position, bNoNeedRefreshName, bNeedCheckValid)</span></span></span><br><span class="line">    ...</span><br><span class="line">    <span class="keyword">local</span> scalevalue = _MapMan.GetRealScale(<span class="built_in">self</span>)</span><br><span class="line">    _CacheFVector2D.X = Position.X * scalevalue <span class="comment">--+ self.m_CacheXOffset-- + self.m_MapMarkContainerPosOffsetX</span></span><br><span class="line">    _CacheFVector2D.Y = Position.Y * scalevalue <span class="comment">--+ self.m_CacheYOffset-- + self.m_MapMarkContainerPosOffsetY</span></span><br><span class="line">    Widget:SetRenderTranslation(_CacheFVector2D)</span><br><span class="line">    Widget:UpdateScale(scalevalue)</span><br><span class="line">    ...</span><br><span class="line"><span class="keyword">end</span></span><br></pre></td></tr></table></figure>
+
+<p>地图图标在缩放时的大小是不需要变化的，这里的处理是正常布局缩放跟随底图缩放，但是利用SetRenderTranslation来直接控制渲染缩放，可以避免缩放是的多次布局，节省性能。</p>
+<p><strong>RecordFirstMarkPosition</strong> &#x2F; <strong>RecordMark</strong>  ——统一创建图标入口</p>
+<blockquote>
+<p>真正的源码打错了是RecordFirstMarkPositon</p>
+<p>ProjectLocToMap就是套皮的RecordFirstMarkPosition，不用额外调用World2ScreenNormal计算。</p>
+</blockquote>
+<p>两个函数最终的调用都是CreakMark，将要创建的图标信息统一存入创建队列中。</p>
+<p>区别是前者是旧版的创建图标，一般静态图标创建就用了，后者会考虑到由于分帧刷新带来的隐患，因为动态业务环境下这些创建图标不是幂等的，可能多次触发，快速重复开关M图等，导致图标还在创建队列内又多次触发创建了，所以RecordMark内会额外添加一个“正在创建”的缓存记录，如果命中了就不创建了。</p>
+<h2 id="关键功能分析"><a href="#关键功能分析" class="headerlink" title="关键功能分析"></a>关键功能分析</h2><h3 id="图标创建"><a href="#图标创建" class="headerlink" title="图标创建"></a>图标创建</h3><p>无论是动态还是静态的图标，最终都要进CreakMark，CreakMark本质是为创建队列加新东西，支持插队。</p>
+<p>静态——_MapMan.CreateStaticInfoMark</p>
+<p>动态——_MapMan.CreateOrClearDynamicMark</p>
+<p>刷新（Tick）——_MapMan.TickHandler</p>
+<h4 id="数据统计"><a href="#数据统计" class="headerlink" title="数据统计"></a>数据统计</h4><p>1.静态配表</p>
+<p><img src="/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-1.png" alt="image\.png"></p>
+<p>CreateStaticInfoMark，地图打开时刷新。</p>
+<p>2.Tick自主刷新</p>
+<p><img src="/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-5.png" alt="image\.png"></p>
+<p>由TickHandler管理，每帧更新例子是世界boss，刷新逻辑自己管理，需要传入id去重。</p>
+<p>3.RPC拉——回包事件驱动刷新</p>
+<p>以设施图标为例，由地图Lua转发</p>
+<p><img src="/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image.png" alt="image\.png"></p>
+<p><img src="/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-3.png" alt="image\.png"></p>
+<p>newDataMap就是同步过来，现存的需要刷新的数据，而这些数据有可能已经存在图标了，也有可能有些多余的图标，所以这里相当于图标数据本身存了这个建筑物的EntityId，然后图标系统这个这个来去重或者查漏补缺。</p>
+<p>（我当时做情报任务的时候还不是很熟悉地图系统，其实情报任务应该是事件驱动刷新的，但是被我写进了普通的动态图标，只会随地图打开关闭刷新）</p>
+<h4 id="分帧与对象池"><a href="#分帧与对象池" class="headerlink" title="*分帧与对象池"></a>*分帧与对象池</h4><p><img src="/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-4.png" alt="image\.png"></p>
+<blockquote>
+<p>详情见XClosureQueue.lua</p>
+</blockquote>
+<h3 id="拖动与缩放"><a href="#拖动与缩放" class="headerlink" title="拖动与缩放"></a>拖动与缩放</h3><h3 id="鼠标点击交互"><a href="#鼠标点击交互" class="headerlink" title="鼠标点击交互"></a>鼠标点击交互</h3><p>玩家对于地图本身的鼠标交互分为两种，一个是点击地图上的图标，然后图标会弹出详情框，或者选中某据点，地图左侧页签会显示相关信息；另一种就是点击地图空白部分，会进行更自由的点位标记。</p>
+<p><strong>图标点击</strong> </p>
+<p>地图上互动图标自管理点击事件，由原生UMG控件监听。</p>
+<p><img src="/images/posts/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/image-2.png" alt="image\.png"></p>
+<p>事件来源就是这个Click的监听事件，实现上比较原始，好处是Slate的命中测试会考虑UpdateScale，由于地图缩放的存在，图标自身也会调整RenderTransform，所以这一点刚好适配。</p>
+<p>【【CB13】【情报任务】地图上情报任务图标不太容易选中，需要优化下触发范围】</p>
+<p><strong>点击空白处打点</strong> </p>
+<h2 id="小地图"><a href="#小地图" class="headerlink" title="小地图"></a>小地图</h2>
+      
+    </div>
+
+    
+    
+    
+      <footer class="post-footer">
+        <div class="post-eof"></div>
+      </footer>
+  </article>
+  
+  
+  
+
+      
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/10/%E6%83%85%E6%8A%A5%E4%BB%BB%E5%8A%A1%E6%80%BB%E7%BB%93/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/3333.jpg">
+      <meta itemprop="name" content="九日">
+      <meta itemprop="description" content="饥冻虽切，违己交病">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Coding中。。。">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          
+            <a href="/2026/12/10/%E6%83%85%E6%8A%A5%E4%BB%BB%E5%8A%A1%E6%80%BB%E7%BB%93/" class="post-title-link" itemprop="url">情报任务总结</a>
+        </h2>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">发表于</span>
+              
+
+              <time title="创建时间：2026-12-10 21:34:22 / 修改时间：21:35:03" itemprop="dateCreated datePublished" datetime="2026-12-10T21:34:22+08:00">2026-12-10</time>
+            </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分类于</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/ProjectX/" itemprop="url" rel="index"><span itemprop="name">ProjectX</span></a>
+                </span>
+            </span>
+
+          <br>
+            <span class="post-meta-item" title="本文字数">
+              <span class="post-meta-item-icon">
+                <i class="far fa-file-word"></i>
+              </span>
+                <span class="post-meta-item-text">本文字数：</span>
+              <span>984</span>
+            </span>
+            <span class="post-meta-item" title="阅读时长">
+              <span class="post-meta-item-icon">
+                <i class="far fa-clock"></i>
+              </span>
+                <span class="post-meta-item-text">阅读时长 &asymp;</span>
+              <span>1 分钟</span>
+            </span>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+          <span id="more"></span>
+
+<h2 id="需求分析"><a href="#需求分析" class="headerlink" title="需求分析"></a>需求分析</h2><p>需要提供各地图各模式配置情报任务生成点位、生成时间、生成条件的功能。</p>
+<ul>
+<li><p>服务器刷新逻辑</p>
+</li>
+<li><p>刷新后实时生成可交互Actor</p>
+</li>
+<li><p>大小地图图标表现</p>
+</li>
+</ul>
+<h2 id="问题拆分"><a href="#问题拆分" class="headerlink" title="问题拆分"></a>问题拆分</h2><h3 id="刷新逻辑"><a href="#刷新逻辑" class="headerlink" title="刷新逻辑"></a>刷新逻辑</h3><p>XGameTaskFunctionLibrary.cpp</p>
+<h3 id="生成条件的合理性验证"><a href="#生成条件的合理性验证" class="headerlink" title="生成条件的合理性验证"></a>生成条件的合理性验证</h3><p>各种生成逻辑配置上可能出现的问题，比如最小生成数量大于可生成的点位等，这种错误目前统一以打logerror的方式断开。而实际的actor生成是和随机生成分开的，所以可能会出现原本需要生成10个却只生成了5个的情况，不会出现崩溃。此外还有一个编辑器内离线检查的工具，模拟进行刷新，共用一套逻辑。</p>
+<h3 id="数据留档"><a href="#数据留档" class="headerlink" title="数据留档"></a>数据留档</h3><p>现战区服务器存在一个机制，即战区中玩家全下线时服务器本体也会关机，此时保存的数据全部析构。</p>
+<p>目前的方案是每次生成完任务后（无论是否是“完美刷新”），将刷新时UTC时刻、任务的TaskID和相对应的PointID组合存入DB中，在下一次开服时读取。</p>
+<p>正常情况下，服务器GameState保留并同步当前刷出来的任务点位与任务ID映射。</p>
+<h3 id="任务交互体生命周期管理"><a href="#任务交互体生命周期管理" class="headerlink" title="任务交互体生命周期管理"></a>任务交互体生命周期管理</h3><p>生成：</p>
+<ul>
+<li><p>服务器主动刷新后</p>
+</li>
+<li><p>服务器在有DS存档的情况下启动</p>
+</li>
+</ul>
+<p>销毁：</p>
+<ul>
+<li><p>服务器主动刷新前</p>
+</li>
+<li><p>接取任务时</p>
+</li>
+</ul>
+<h3 id="循环刷新"><a href="#循环刷新" class="headerlink" title="循环刷新"></a>循环刷新</h3><p>配备有第一次刷新时间和下一次刷新时间，第一次刷新时间配置为启服时间之后多长时间，这个起服时间可以依据配置设定为起服当天0点，下一次刷新时间即常规刷新间隔。哪怕在服务器下线的情况下也需要遵循这个规则，如果服务器启动时错过了刷新时间，则直接进行刷新。</p>
+<h2 id="流程图"><a href="#流程图" class="headerlink" title="流程图"></a>流程图</h2><h3 id="服务器if线"><a href="#服务器if线" class="headerlink" title="服务器if线"></a>服务器if线</h3><p><img src="/images/posts/%E6%83%85%E6%8A%A5%E4%BB%BB%E5%8A%A1%E6%80%BB%E7%BB%93/%E6%B5%81%E7%A8%8B%E5%9B%BE.png" alt="流程图\.png"></p>
+<p>图示为开服的几种不同情况（规定时间戳以代码运行到情报任务相关的process为准）</p>
+<p>A：完全正常的一次开服，直接使用 [第一次刷新时间配置-(当前时间-启服时间)] 可以算出还有几秒刷新，设置首次刷新定时器</p>
+<p>B：开服时错过了若干次刷新时间戳（判断公式略），直接刷新，设置下次刷新定时器</p>
+<p>C：开服时没有错过刷新，且留有上次刷新的DB存档，根据存档来刷新任务，设置下次刷新定时器</p>
+<h3 id="process流程"><a href="#process流程" class="headerlink" title="process流程"></a>process流程</h3><p><img src="/images/posts/%E6%83%85%E6%8A%A5%E4%BB%BB%E5%8A%A1%E6%80%BB%E7%BB%93/image.png" alt="image\.png"></p>
+<h3 id="代码"><a href="#代码" class="headerlink" title="代码"></a>代码</h3><p>XGameTaskSubsystem.h&#x2F;.cpp ——管理刷新时刻、读存DB、生成Actor</p>
+<p>XGameTaskFunctionLibrary.h&#x2F;.cpp ——刷新算法库函数</p>
+<p>XIntelligenceTaskInteractor.h&#x2F;cpp ——情报任务Actor</p>
+<p>WBP_LevelMission_C.lua ——情报任务UI</p>
+
+      
+    </div>
+
+    
+    
+    
+      <footer class="post-footer">
+        <div class="post-eof"></div>
+      </footer>
+  </article>
+  
+  
+  
+
+      
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/10/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/3333.jpg">
+      <meta itemprop="name" content="九日">
+      <meta itemprop="description" content="饥冻虽切，违己交病">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Coding中。。。">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          
+            <a href="/2026/12/10/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/" class="post-title-link" itemprop="url">拾取功能</a>
+        </h2>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">发表于</span>
+              
+
+              <time title="创建时间：2026-12-10 21:34:22 / 修改时间：21:35:08" itemprop="dateCreated datePublished" datetime="2026-12-10T21:34:22+08:00">2026-12-10</time>
+            </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分类于</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/ProjectX/" itemprop="url" rel="index"><span itemprop="name">ProjectX</span></a>
+                </span>
+            </span>
+
+          <br>
+            <span class="post-meta-item" title="本文字数">
+              <span class="post-meta-item-icon">
+                <i class="far fa-file-word"></i>
+              </span>
+                <span class="post-meta-item-text">本文字数：</span>
+              <span>4.6k</span>
+            </span>
+            <span class="post-meta-item" title="阅读时长">
+              <span class="post-meta-item-icon">
+                <i class="far fa-clock"></i>
+              </span>
+                <span class="post-meta-item-text">阅读时长 &asymp;</span>
+              <span>4 分钟</span>
+            </span>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+          <span id="more"></span>
+
+<h2 id="从始至终捋一下调用链"><a href="#从始至终捋一下调用链" class="headerlink" title="从始至终捋一下调用链"></a>从始至终捋一下调用链</h2><h3 id="UI层"><a href="#UI层" class="headerlink" title="UI层"></a>UI层</h3><p>BP_XHUD_C:WaitOpenPanel<br>创建时由定时器调用</p>
+<p><img src="/images/posts/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/image-6.png" alt="image\.png"></p>
+<p>同样的这里WaitOpenInteract时判定交互模块的和拾取同级。</p>
+<p><img src="/images/posts/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/image-10.png" alt="image\.png"></p>
+<p>门控：IsInteractableUIShowing监测如果有其他交互模块活跃（占用了UI位置），则不会显示拾取功能，IsInteractPriorityOverPickup只是个参数值，通过命令修改，以方便调整拾取界面展示优先级。</p>
+<blockquote>
+<p><img src="/images/posts/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/image-8.png" alt="image\.png"></p>
+<p>总而言之是一句话：优先以镜头对准的方向为准，其次以交互优先，最后为拾取。</p>
+</blockquote>
+<p>最终的目的是调用PickContainer界面，逻辑很简单，通过LazyTick降低刷新频率，然后调用GetPickups接口获取附近的拾取物，然后显示出来。</p>
+<p><img src="/images/posts/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/image-7.png" alt="image\.png"></p>
+<h3 id="接口层"><a href="#接口层" class="headerlink" title="接口层"></a>接口层</h3><h4 id="GetPickups范围拾取"><a href="#GetPickups范围拾取" class="headerlink" title="GetPickups范围拾取"></a>GetPickups范围拾取</h4><p>AXGameCharacter::GetPickups 做初步范围检测，玩家周边一定距离的可拾取物体都拿一下。然后遍历物体检测拾取可行性。</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">void</span> <span class="title">AXGameCharacter::GetPickups</span><span class="params">(TArray&lt;AXPickupActor*&gt;&amp; OutArray)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">    OutArray.<span class="built_in">Empty</span>();</span><br><span class="line">    <span class="number">1.</span>CachedPickupActors缓存继承，缓存时间取配置</span><br><span class="line">    </span><br><span class="line">    <span class="number">2.</span>OverlapMultiByChannel球形重叠检测，以角色为中心，配置范围，XCOLLISION_TRACE_PICKUP通道(*<span class="number">1</span>)</span><br><span class="line">    </span><br><span class="line">    <span class="keyword">for</span> (<span class="type">const</span> FOverlapResult&amp; Result : OverlapResults)</span><br><span class="line">    &#123;</span><br><span class="line">        <span class="number">3.</span>TSet做去重</span><br><span class="line">        <span class="type">bool</span> bAlreadyVisited = <span class="literal">false</span>;</span><br><span class="line">        VisitedPickUpActors.<span class="built_in">Add</span>(TmpPickUpActor, &amp;bAlreadyVisited);</span><br><span class="line">        Add失败说明包含同一个Actor的多个结果（多Body物体会有重复检测）</span><br><span class="line">        </span><br><span class="line">        <span class="number">4.</span>查一下这个Actor是否允许展示拾取列表<span class="built_in">CanShowPickList</span>(*<span class="number">2</span>)</span><br><span class="line">    &#125;</span><br><span class="line">    </span><br><span class="line">    <span class="number">5.</span>最终结果用于重置缓存列表</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>*1.OverlapMultiByChannel用的是球体，通道是XCOLLISION_TRACE_PICKUP</p>
+<p><img src="/images/posts/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/image.png" alt="image\.png"></p>
+<p>对应ECC_GameTraceChannel4在DefaultEnginePhysics.ini中</p>
+<p><img src="/images/posts/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/image-1.png" alt="image\.png"></p>
+<p>在拾取物基类中可以通过这个PickUp的名字来进行通道配置</p>
+<p><img src="/images/posts/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/image-2.png" alt="image\.png"></p>
+<p>配置为可通过Overlap检测，逻辑链完备。</p>
+<p>*2.CanShowPickList</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">bool</span> <span class="title">AXGameCharacter::CanShowPickList</span><span class="params">(AXPickupActor* InPickUpActor)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">    <span class="number">1.</span>InPickUpActor-&gt;CheckPickRadius反过来再次检测半径是否合理</span><br><span class="line">    <span class="comment">// OverlapMultiByChannel查询的是球体的Overlap，意味着只要相交既通过检测</span></span><br><span class="line">    <span class="comment">// 但是如果拾取物体积较大，可能会造成超远距离拾取</span></span><br><span class="line">    <span class="comment">// （场景：房内靠墙位置刷了个大体积物体越过了墙体，被玩家隔墙拾取）</span></span><br><span class="line">    <span class="comment">// 其次，也是为了和拾取列表显示距离保持一致</span></span><br><span class="line">    </span><br><span class="line">    <span class="number">2.</span>InPickUpActor-&gt;CanPickUpBy检测拾取私有性</span><br><span class="line">    <span class="comment">// Owner+bOnlyRelevantToOwner</span></span><br><span class="line">    </span><br><span class="line">    <span class="number">3.</span>自动拾取功能检测（暂时废弃）</span><br><span class="line">    </span><br><span class="line">    <span class="number">4.</span>阻挡检测</span><br><span class="line">        <span class="number">4</span>(<span class="number">1</span>).忽略自己，忽略拾取物的检测</span><br><span class="line">        <span class="number">4</span>(<span class="number">2</span>).循环<span class="number">3</span>次，循环内部忽略白名单（因为这些物品只有先做检测才能拿到，比如物资箱等）</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>这里使用LineTraceMultiByChannel做检测，从目标物体开始打。需要明确的是无论LineTraceMultiByChannel还是LineTraceSingleByChannel，从起始位置打射线后遇到通道内的Block就会直接停止，区别是前者返回期间遇到的所有OverLap以及Block，后者只返回遇到的Block，这里是引擎为了性能考量，不多做深入，总之对于拾取需求的影响就是无法明确谁加入白名单。</p>
+<p><img src="/images/posts/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/image-3.png" alt="image\.png"></p>
+<p>如图所示，蓝色为目标拾取物体，红色为白名单（也是block），Col为block墙体。</p>
+<blockquote>
+<p>Line相关射线检测遇到block就会停，除非加白名单（其实加白名单后的逻辑也是从白名单物体开始从新往原方向再打一段），或者干脆从碰撞层面换Actor类型，引擎的设计思路就是如此，除了为了性能考虑，也是更贴切实际需求的考量，因为引擎认为射线需要符合真实物理——既光不能穿透，所以引擎内不允许穿透block；射线检测，目的也是快速拿到hit的信息，穿透并不是很重要；很多人看重激光枪“可穿透”的特性，但是往往实际需求要复杂很多，比如穿透是否可被击中材料削减，或者命中死地形是否阻挡穿透，这些需求从LineTraceSingle的基础上都能做，但是如果这个函数本身可穿透block，然后反过来去限制它反而变得更麻烦。</p>
+</blockquote>
+<p>因为我们的物资经常在可搜索的物资箱中生成，这个箱子是有碰撞的，所以需要设置为白名单，不然很难拿到。之前的版本是很简单的检测，没有多次检测循环，所以就有一个bug如果物资箱是打开的，那么里面的物资可以被玩家透墙拾取（射线遇到白名单直接break了）。所以现在的版本采用了分段递归&#x2F;循环的设计，如图第一次循环找到1，那么加入白名单后再找到2，依次循环直到碰到col停止。这样的设计也是写在虚幻文档里的，社区公认的设计穿透射线检测的标准方案。</p>
+<p>当然需要定义最大穿透3.</p>
+<h4 id="UpdateLookAt-准星对准"><a href="#UpdateLookAt-准星对准" class="headerlink" title="UpdateLookAt 准星对准"></a>UpdateLookAt 准星对准</h4><p>AXGameCharacter::UpdateLooKAt在Character的Tick中直接运作。</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">void</span> <span class="title">AXGameCharacter::UpdateLooKAt</span><span class="params">(<span class="type">float</span> DeltaTime)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">    <span class="number">1.</span>从ASC上拿Tag，如果含有忽略交互，则不会执行</span><br><span class="line">    </span><br><span class="line">    <span class="number">2.</span>缓存相机信息，相机位置和方向不变，则只会每 <span class="number">10</span> FPS 更新</span><br><span class="line">    FVector Start = CurrentCameraManager-&gt;<span class="built_in">GetCameraLocation</span>();</span><br><span class="line">    </span><br><span class="line">    <span class="number">3.</span>以相机位置起始，方向+最远距离为末，打LineTraceMultiByChannel射线</span><br><span class="line">        <span class="number">3</span>(<span class="number">1</span>).建筑相关处理</span><br><span class="line">        <span class="number">3</span>(<span class="number">2</span>).机械兽相关处理</span><br><span class="line">        <span class="number">3</span>(<span class="number">3</span>).判断排他性唯一交互物</span><br><span class="line">        <span class="comment">// （例如门这种，这种类型物体具有唯一性，直接从Actor上挂进Character的参数里）</span></span><br><span class="line">        <span class="number">3</span>(<span class="number">4</span>).CheckIfCanInteract检查自己目前是否可交互，例如不是开镜状态</span><br><span class="line">        </span><br><span class="line">        IInteractableInterface::Execute_OnShowInteractionUI</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>OnShowInteractionUI由其他可交互Actor实现，与拾取关系不大，这里就不进行深入了。</p>
+<h3 id="拾取流程"><a href="#拾取流程" class="headerlink" title="拾取流程"></a>拾取流程</h3><p>列表点击，按键，背包拾取，最终都会汇总到C++的接口函数AXGamePlayerController::UIPickItem。</p>
+<p>这个函数是一个背包操作，参考<a target="_blank" rel="noopener" href="https://herogames.feishu.cn/wiki/IATTwuZuCifGDkkZDV8co1gwnph">背包操作文档</a></p>
+<p><img src="/images/posts/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/image-9.png" alt="image\.png"></p>
+<p>如果是拖拽，直接调用这个接口就行，没有比较特殊的处理，但是如果是在拾取界面拾取，那就要考虑玩家交互体验，需要快速相应，列表不能一个个等后台RPC回来再刷新，需要拾取完立即主动去除UI然后让光标快速移到下一个物品。</p>
+<h3 id="丢弃"><a href="#丢弃" class="headerlink" title="丢弃"></a>丢弃</h3><p>丢弃也是差不多的流程。区别是丢弃时玩家的操作重心放在背包中而不是丢弃列表，所以不需要客户端主动去刷新，正常等待服务器回复就行，而背包的快速刷新靠背包自身的FastArray驱动。</p>
+<p><img src="/images/posts/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/image-5.png" alt="image\.png"></p>
+<h3 id="掉落"><a href="#掉落" class="headerlink" title="掉落"></a>掉落</h3><h2 id="关键历史改动"><a href="#关键历史改动" class="headerlink" title="关键历史改动"></a>关键历史改动</h2><p>【【CB13】PC端多列鼠标点击拾取时，被拾取物入包同时再拾取队列末尾闪烁】</p>
+<p>拾取列表每0.1s刷新一次，刷新依据是服务器同步过来的地面上的物资信息，此外客户端每次进行拾取操作时也会主动将列表的目标移除。</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">function WBP_PickSlot_C:<span class="built_in">DownEvent</span>()</span><br><span class="line">...</span><br><span class="line">-- 在调用UIPickItem之前先从UI列表中移除，避免刷新逻辑导致闪烁</span><br><span class="line"><span class="function"><span class="keyword">if</span> <span class="title">IsValid</span><span class="params">(self.ViewItem)</span> <span class="keyword">and</span> <span class="title">IsValid</span><span class="params">(self.ViewItem.OwnerWidget)</span> then</span></span><br><span class="line"><span class="function">    self.ViewItem.OwnerWidget:OnItemViewRemove(self.ViewItem)</span></span><br><span class="line"><span class="function">end</span></span><br><span class="line"><span class="function"></span></span><br><span class="line"><span class="function">Controller:UIPickItem(self.PickUpActor, self.ItemData.ItemKey.EntityID, UE.EXBagType.None, <span class="number">-1</span>)</span></span><br><span class="line"><span class="function">...</span></span><br><span class="line"><span class="function">end</span></span><br></pre></td></tr></table></figure>
+
+<p>这个改动将UIPickItem放到后面，其实影响也不大，发RPC和运行下一条Lua几乎是同步的，只是RPC存在延迟所以有肉眼可见的闪烁。</p>
+<p>所以处理方式是为客户端拾取的物品添加标记，标记的物品不会再显示出来，每次ConstructDatas（每0.1s）会将已拾取或者出拾取范围的列表内的物品标记去除。</p>
+<p>但是又引发了一个新问题，这里的标记去除逻辑有始没终，如果玩家一直处于范围内，拾取标记上后服务器拾取失败了，物品没有销毁，标记就始终不会清除：</p>
+<p>【【OB2线上】拾取交互偶现拾取失败】</p>
+<p>解决方法就是将标记从bool改为一个带时间戳的结构，每次ConstructDatas时将超时的标记主动清除即可。</p>
+<h2 id="移动关卡拾取"><a href="#移动关卡拾取" class="headerlink" title="移动关卡拾取"></a>移动关卡拾取</h2><p>移动关卡拾取相关类主要是普通掉落物AXPickupActor_Moving和死亡盒子AXpickupActorDeathBox_Moving。</p>
+<p>每个掉落物Spawn之前都会拿要生成的位置进行一次移动平台检测</p>
+<p><img src="/images/posts/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/image-4.png" alt="image\.png"></p>
+<p>CheckIsOnMovingLevel比较简单，直接拿到全量的移动关卡（本身数量不多，目前就一个货轮），然后忽略他们所有的怪物，武器等，最后再做一次Z轴的检测。如果确实存在移动关卡，那么会直接Attach到移动关卡上。</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line">FVector Start = Location;</span><br><span class="line">FVector End = Start;</span><br><span class="line">Start = Start + <span class="built_in">FVector</span>(<span class="number">0.f</span>, <span class="number">0.f</span>, <span class="number">500.f</span>);</span><br><span class="line">End = End - <span class="built_in">FVector</span>(<span class="number">0.f</span>, <span class="number">0.f</span>, <span class="number">5000.f</span>);</span><br><span class="line"></span><br><span class="line">TArray&lt;FHitResult&gt; HitResults;</span><br><span class="line">FCollisionQueryParams QueryParams;</span><br><span class="line">TArray&lt;AActor*&gt; IgnoreActors;</span><br><span class="line">...</span><br><span class="line">QueryParams.<span class="built_in">AddIgnoredActors</span>(IgnoreActors);</span><br><span class="line"><span class="type">bool</span> bHit = World-&gt;<span class="built_in">SweepMultiByChannel</span>(</span><br><span class="line">HitResults,</span><br><span class="line">Start,</span><br><span class="line">End, </span><br><span class="line">FQuat::Identity, </span><br><span class="line">XCOLLISION_TRACE_THROUGH_PAWN, </span><br><span class="line">FCollisionShape::<span class="built_in">MakeSphere</span>(<span class="number">5.f</span>), </span><br><span class="line">QueryParams</span><br><span class="line">);</span><br><span class="line"></span><br><span class="line"><span class="comment">// 如果结果是AXMovingLevelBaseActor，那就返回true</span></span><br></pre></td></tr></table></figure>
+
+<p>此外，iris模式下要单独设置非休眠，否则不能每帧刷新WorldLocation。</p>
+<p><img src="/images/posts/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/image-11.png" alt="image\.png"></p>
+<h2 id="拾取特效"><a href="#拾取特效" class="headerlink" title="拾取特效"></a>拾取特效</h2>
+      
+    </div>
+
+    
+    
+    
+      <footer class="post-footer">
+        <div class="post-eof"></div>
+      </footer>
+  </article>
+  
+  
+  
+
+      
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
     <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/10/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/">
 
     <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
@@ -355,297 +746,10 @@
   
   
 
-      
-  
-  
-  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2025/11/17/UE%E7%BD%91%E7%BB%9C%E5%90%8C%E6%AD%A5%E6%A8%A1%E5%9D%97/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/3333.jpg">
-      <meta itemprop="name" content="九日">
-      <meta itemprop="description" content="饥冻虽切，违己交病">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Coding中。。。">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          
-            <a href="/2025/11/17/UE%E7%BD%91%E7%BB%9C%E5%90%8C%E6%AD%A5%E6%A8%A1%E5%9D%97/" class="post-title-link" itemprop="url">UE网络同步模块</a>
-        </h2>
-
-        <div class="post-meta">
-            <span class="post-meta-item">
-              <span class="post-meta-item-icon">
-                <i class="far fa-calendar"></i>
-              </span>
-              <span class="post-meta-item-text">发表于</span>
-              
-
-              <time title="创建时间：2025-11-17 21:59:01 / 修改时间：21:59:31" itemprop="dateCreated datePublished" datetime="2025-11-17T21:59:01+08:00">2025-11-17</time>
-            </span>
-            <span class="post-meta-item">
-              <span class="post-meta-item-icon">
-                <i class="far fa-folder"></i>
-              </span>
-              <span class="post-meta-item-text">分类于</span>
-                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-                  <a href="/categories/%E8%99%9A%E5%B9%BB%E5%BC%95%E6%93%8E%E7%B3%BB%E5%88%97/" itemprop="url" rel="index"><span itemprop="name">虚幻引擎系列</span></a>
-                </span>
-            </span>
-
-          <br>
-            <span class="post-meta-item" title="本文字数">
-              <span class="post-meta-item-icon">
-                <i class="far fa-file-word"></i>
-              </span>
-                <span class="post-meta-item-text">本文字数：</span>
-              <span>3.5k</span>
-            </span>
-            <span class="post-meta-item" title="阅读时长">
-              <span class="post-meta-item-icon">
-                <i class="far fa-clock"></i>
-              </span>
-                <span class="post-meta-item-text">阅读时长 &asymp;</span>
-              <span>3 分钟</span>
-            </span>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-
-      
-          <!doctype html>
-<html>
-<head>
-<meta charset='UTF-8'><meta name='viewport' content='width=device-width initial-scale=1'>
-<title>UE移动组件以及相关网络同步</title>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/2025/11/17/UE%E7%BD%91%E7%BB%9C%E5%90%8C%E6%AD%A5%E6%A8%A1%E5%9D%97/#more" rel="contents">
-                阅读全文 &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-      <footer class="post-footer">
-        <div class="post-eof"></div>
-      </footer>
-  </article>
-  
-  
-  
-
-      
-  
-  
-  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2025/11/16/Puerts%E8%84%9A%E6%9C%AC%E6%8F%92%E4%BB%B6/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/3333.jpg">
-      <meta itemprop="name" content="九日">
-      <meta itemprop="description" content="饥冻虽切，违己交病">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Coding中。。。">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          
-            <a href="/2025/11/16/Puerts%E8%84%9A%E6%9C%AC%E6%8F%92%E4%BB%B6/" class="post-title-link" itemprop="url">UE_Puerts脚本插件</a>
-        </h2>
-
-        <div class="post-meta">
-            <span class="post-meta-item">
-              <span class="post-meta-item-icon">
-                <i class="far fa-calendar"></i>
-              </span>
-              <span class="post-meta-item-text">发表于</span>
-
-              <time title="创建时间：2025-11-16 18:25:23" itemprop="dateCreated datePublished" datetime="2025-11-16T18:25:23+08:00">2025-11-16</time>
-            </span>
-              <span class="post-meta-item">
-                <span class="post-meta-item-icon">
-                  <i class="far fa-calendar-check"></i>
-                </span>
-                <span class="post-meta-item-text">更新于</span>
-                <time title="修改时间：2025-11-18 23:54:48" itemprop="dateModified" datetime="2025-11-18T23:54:48+08:00">2025-11-18</time>
-              </span>
-            <span class="post-meta-item">
-              <span class="post-meta-item-icon">
-                <i class="far fa-folder"></i>
-              </span>
-              <span class="post-meta-item-text">分类于</span>
-                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-                  <a href="/categories/%E8%99%9A%E5%B9%BB%E5%BC%95%E6%93%8E%E7%B3%BB%E5%88%97/" itemprop="url" rel="index"><span itemprop="name">虚幻引擎系列</span></a>
-                </span>
-            </span>
-
-          <br>
-            <span class="post-meta-item" title="本文字数">
-              <span class="post-meta-item-icon">
-                <i class="far fa-file-word"></i>
-              </span>
-                <span class="post-meta-item-text">本文字数：</span>
-              <span>1.2k</span>
-            </span>
-            <span class="post-meta-item" title="阅读时长">
-              <span class="post-meta-item-icon">
-                <i class="far fa-clock"></i>
-              </span>
-                <span class="post-meta-item-text">阅读时长 &asymp;</span>
-              <span>1 分钟</span>
-            </span>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-
-      
-          <!doctype html>
-<html>
-<head>
-<meta charset='UTF-8'><meta name='viewport' content='width=device-width initial-scale=1'>
-<title>UE脚本插件Puerts</title>
-</head>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/2025/11/16/Puerts%E8%84%9A%E6%9C%AC%E6%8F%92%E4%BB%B6/#more" rel="contents">
-                阅读全文 &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-      <footer class="post-footer">
-        <div class="post-eof"></div>
-      </footer>
-  </article>
-  
-  
-  
-
-      
-  
-  
-  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2025/11/15/SlateApplication%E8%BE%93%E5%85%A5%E7%AE%A1%E7%90%86%E4%B8%8ESlate%E6%8E%A7%E4%BB%B6%E8%BF%90%E8%A1%8C%E5%8E%9F%E7%90%86/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/3333.jpg">
-      <meta itemprop="name" content="九日">
-      <meta itemprop="description" content="饥冻虽切，违己交病">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Coding中。。。">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          
-            <a href="/2025/11/15/SlateApplication%E8%BE%93%E5%85%A5%E7%AE%A1%E7%90%86%E4%B8%8ESlate%E6%8E%A7%E4%BB%B6%E8%BF%90%E8%A1%8C%E5%8E%9F%E7%90%86/" class="post-title-link" itemprop="url">SlateApplication输入管理与Slate控件运行原理</a>
-        </h2>
-
-        <div class="post-meta">
-            <span class="post-meta-item">
-              <span class="post-meta-item-icon">
-                <i class="far fa-calendar"></i>
-              </span>
-              <span class="post-meta-item-text">发表于</span>
-              
-
-              <time title="创建时间：2025-11-15 19:12:09 / 修改时间：19:12:38" itemprop="dateCreated datePublished" datetime="2025-11-15T19:12:09+08:00">2025-11-15</time>
-            </span>
-            <span class="post-meta-item">
-              <span class="post-meta-item-icon">
-                <i class="far fa-folder"></i>
-              </span>
-              <span class="post-meta-item-text">分类于</span>
-                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-                  <a href="/categories/%E8%99%9A%E5%B9%BB%E5%BC%95%E6%93%8E%E7%B3%BB%E5%88%97/" itemprop="url" rel="index"><span itemprop="name">虚幻引擎系列</span></a>
-                </span>
-            </span>
-
-          <br>
-            <span class="post-meta-item" title="本文字数">
-              <span class="post-meta-item-icon">
-                <i class="far fa-file-word"></i>
-              </span>
-                <span class="post-meta-item-text">本文字数：</span>
-              <span>11k</span>
-            </span>
-            <span class="post-meta-item" title="阅读时长">
-              <span class="post-meta-item-icon">
-                <i class="far fa-clock"></i>
-              </span>
-                <span class="post-meta-item-text">阅读时长 &asymp;</span>
-              <span>10 分钟</span>
-            </span>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-
-      
-          <!doctype html>
-<html>
-<head>
-<meta charset='UTF-8'><meta name='viewport' content='width=device-width initial-scale=1'>
-<title>SlateApplication输入管理与Slate控件运行原理</title>
-</head>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/2025/11/15/SlateApplication%E8%BE%93%E5%85%A5%E7%AE%A1%E7%90%86%E4%B8%8ESlate%E6%8E%A7%E4%BB%B6%E8%BF%90%E8%A1%8C%E5%8E%9F%E7%90%86/#more" rel="contents">
-                阅读全文 &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-      <footer class="post-footer">
-        <div class="post-eof"></div>
-      </footer>
-  </article>
-  
-  
-  
-
 
   
   <nav class="pagination">
-    <span class="page-number current">1</span><a class="page-number" href="/page/2/">2</a><span class="space">&hellip;</span><a class="page-number" href="/page/18/">18</a><a class="extend next" rel="next" href="/page/2/"><i class="fa fa-angle-right" aria-label="下一页"></i></a>
+    <span class="page-number current">1</span><a class="page-number" href="/page/2/">2</a><span class="space">&hellip;</span><a class="page-number" href="/page/19/">19</a><a class="extend next" rel="next" href="/page/2/"><i class="fa fa-angle-right" aria-label="下一页"></i></a>
   </nav>
 
 
@@ -713,14 +817,14 @@
       <div class="site-state-item site-state-posts">
           <a href="/archives/">
         
-          <span class="site-state-item-count">88</span>
+          <span class="site-state-item-count">91</span>
           <span class="site-state-item-name">日志</span>
         </a>
       </div>
       <div class="site-state-item site-state-categories">
             <a href="/categories/">
           
-        <span class="site-state-item-count">14</span>
+        <span class="site-state-item-count">15</span>
         <span class="site-state-item-name">分类</span></a>
       </div>
       <div class="site-state-item site-state-tags">
@@ -744,6 +848,15 @@
     </div>
     <ul class="links-of-recent-posts-list">
         <li class="links-of-recent-posts-item">
+          <a href="/2026/12/10/%E5%9C%B0%E5%9B%BE%E6%A8%A1%E5%9D%97%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB/" title="2026&#x2F;12&#x2F;10&#x2F;地图模块源码阅读&#x2F;">地图模块源码阅读</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2026/12/10/%E6%83%85%E6%8A%A5%E4%BB%BB%E5%8A%A1%E6%80%BB%E7%BB%93/" title="2026&#x2F;12&#x2F;10&#x2F;情报任务总结&#x2F;">情报任务总结</a>
+        </li>
+        <li class="links-of-recent-posts-item">
+          <a href="/2026/12/10/%E6%8B%BE%E5%8F%96%E5%8A%9F%E8%83%BD/" title="2026&#x2F;12&#x2F;10&#x2F;拾取功能&#x2F;">拾取功能</a>
+        </li>
+        <li class="links-of-recent-posts-item">
           <a href="/2026/12/10/UE%E7%BD%91%E7%BB%9C%E5%BA%8F%E5%88%97%E5%8C%96%E7%9B%B8%E5%85%B3%E5%BA%95%E5%B1%82%E6%91%B8%E7%B4%A2/" title="2026&#x2F;12&#x2F;10&#x2F;UE网络序列化相关底层摸索&#x2F;">UE网络序列化相关底层摸索</a>
         </li>
         <li class="links-of-recent-posts-item">
@@ -763,15 +876,6 @@
         </li>
         <li class="links-of-recent-posts-item">
           <a href="/2025/11/11/UE%E5%A4%9A%E7%BA%BF%E7%A8%8B%E4%B8%8Ewindows%E5%A4%9A%E7%BA%BF%E7%A8%8B%E8%BE%93%E5%85%A5/" title="2025&#x2F;11&#x2F;11&#x2F;UE多线程与windows多线程输入&#x2F;">UE多线程与windows多线程输入</a>
-        </li>
-        <li class="links-of-recent-posts-item">
-          <a href="/2025/03/11/C-11%E7%9F%A5%E8%AF%86%E7%82%B9/" title="2025&#x2F;03&#x2F;11&#x2F;C-11知识点&#x2F;">C++11知识点</a>
-        </li>
-        <li class="links-of-recent-posts-item">
-          <a href="/2025/01/05/UEGC%E8%AF%A6%E8%A7%A3/" title="2025&#x2F;01&#x2F;05&#x2F;UEGC详解&#x2F;">UEGC详解</a>
-        </li>
-        <li class="links-of-recent-posts-item">
-          <a href="/2024/12/16/%E4%BA%8C%E7%BB%B4%E7%9F%A9%E5%BD%A2%E8%A3%85%E7%AE%B1%E7%AE%97%E6%B3%95/" title="2024&#x2F;12&#x2F;16&#x2F;二维矩形装箱算法&#x2F;">二维矩形装箱算法</a>
         </li>
     </ul>
   </div>
